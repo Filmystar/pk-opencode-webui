@@ -46,7 +46,7 @@ export const ImagePreview: Component<Props> = (props) => {
               role="dialog"
               aria-modal="true"
               aria-label="Image preview"
-              class="relative max-w-[90vw] max-h-[90vh]"
+              class="relative max-w-[90vw] max-h-[90dvh]"
             >
               {/* Close button */}
               <button
@@ -62,7 +62,7 @@ export const ImagePreview: Component<Props> = (props) => {
               <img
                 src={url()}
                 alt="Full size preview"
-                class="max-w-full max-h-[90vh] object-contain rounded"
+                class="max-w-full max-h-[90dvh] object-contain rounded"
                 style={{ background: "var(--background-base)" }}
                 onError={props.onClose}
               />

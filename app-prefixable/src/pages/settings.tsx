@@ -646,22 +646,21 @@ Add your project-specific instructions here.
   })
 
   return (
-    <div class="h-full flex" style={{ background: "var(--background-stronger)" }}>
+    <div class="h-full flex mobile:flex-col" style={{ background: "var(--background-stronger)" }}>
       {/* Tabs sidebar */}
       <div
-        class="w-56 shrink-0 flex flex-col py-3 px-2"
+        class="w-56 shrink-0 flex flex-col py-3 px-2 border-r border-[var(--border-base)] mobile:w-full mobile:flex-row mobile:items-center mobile:shrink-0 mobile:overflow-x-auto mobile:border-r-0 mobile:border-b mobile:border-[var(--border-base)] mobile:py-2 mobile:sticky mobile:top-0 mobile:z-20"
         style={{
           background: "var(--background-base)",
-          "border-right": "1px solid var(--border-base)",
         }}
       >
-        <div class="text-xs font-medium uppercase tracking-wide px-3 py-2" style={{ color: "var(--text-weak)" }}>
+        <div class="text-xs font-medium uppercase tracking-wide px-3 py-2 mobile:hidden" style={{ color: "var(--text-weak)" }}>
           Settings
         </div>
         {/* Project indicator */}
         <Show when={directory}>
           <div
-            class="mx-2 mb-2 px-2 py-1.5 rounded-md text-xs truncate"
+            class="mx-2 mb-2 px-2 py-1.5 rounded-md text-xs truncate mobile:hidden"
             style={{
               background: "var(--surface-inset)",
               color: "var(--text-weak)",
@@ -672,12 +671,12 @@ Add your project-specific instructions here.
             <span style={{ color: "var(--text-base)" }}>{directory!.replace(/[\\/]+$/, "").split(/[\\/]/).pop()}</span>
           </div>
         </Show>
-        <div class="space-y-0.5">
+        <div class="space-y-0.5 mobile:flex mobile:items-center mobile:gap-1 mobile:space-y-0">
           <For each={tabs()}>
             {(tab) => (
               <button
                 onClick={() => onTabChange(tab.id)}
-                class="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors text-left"
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors text-left mobile:w-auto mobile:shrink-0 mobile:whitespace-nowrap mobile:min-h-11"
                 style={{
                   color: activeTab() === tab.id ? "var(--text-interactive-base)" : "var(--text-base)",
                   background: activeTab() === tab.id ? "var(--surface-inset)" : "transparent",
@@ -693,7 +692,7 @@ Add your project-specific instructions here.
                 <span class="flex-1 truncate">{tab.label}</span>
                 <Show when={tab.scope}>
                   <span
-                    class="text-[10px] px-1 py-0.5 rounded shrink-0"
+                    class="text-[10px] px-1 py-0.5 rounded shrink-0 mobile:hidden"
                     style={{
                       background: "var(--surface-inset)",
                       color: "var(--text-weak)",
@@ -709,8 +708,8 @@ Add your project-specific instructions here.
       </div>
 
       {/* Content */}
-      <div class="flex-1 overflow-y-auto">
-        <div class="max-w-2xl p-6 space-y-6">
+      <div class="flex-1 min-h-0 overflow-y-auto">
+        <div class="max-w-2xl p-3 sm:p-6 space-y-6">
           {/* Project header banner */}
           <Show when={directory}>
             <div
@@ -722,7 +721,7 @@ Add your project-specific instructions here.
               }}
             >
               <Info class="w-3.5 h-3.5 shrink-0" />
-              <span>
+              <span class="min-w-0 break-all">
                 Project: <span style={{ color: "var(--text-base)" }}>{directory}</span>
               </span>
             </div>

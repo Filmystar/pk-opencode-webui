@@ -43,7 +43,7 @@ export const ContextItems: Component<Props> = (props) => {
               <button
                 type="button"
                 onClick={() => props.onRemove(item.key)}
-                class="ml-0.5 p-0.5 rounded transition-colors opacity-60 hover:opacity-100"
+                class="ml-0.5 p-1 mobile:p-1.5 rounded transition-colors opacity-60 hover:opacity-100"
                 style={{ color: "var(--text-weak)" }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-interactive-hover)")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

@@ -4,9 +4,10 @@ import { useServer } from "../context/server"
 import { useSDK } from "../context/sdk"
 import { Spinner } from "./ui/spinner"
 import { Button } from "./ui/button"
-import { Folder, X, GitBranch, AlertCircle } from "lucide-solid"
+import { Folder, X, GitBranch, AlertCircle, ArrowUp, ChevronRight } from "lucide-solid"
 import { Terminal } from "./terminal"
 import { useEvents } from "../context/events"
+import { useResponsive } from "../context/responsive"
 import { mkdir, listDirs } from "../utils/extended-api"
 import { createBackdropDismiss } from "../utils/backdrop"
 import fuzzysort from "fuzzysort"
@@ -59,13 +60,39 @@ function displayPath(path: string, home: string) {
   return tildeOf(full, home) || full
 }
 
+function breadcrumbParts(path: string, home: string) {
+  const full = trimTrailing(path)
+  if (!full) return []
+  const root = trimTrailing(home)
+  if (root && (full === root || full.startsWith(root + "/"))) {
+    const parts = full === root ? [] : full.slice(root.length + 1).split("/").filter(Boolean)
+    const crumbs = [{ label: "~", path: root }]
+    let current = root
+    for (const part of parts) {
+      current = trimTrailing(`${current}/${part}`)
+      crumbs.push({ label: part, path: current })
+    }
+    return crumbs
+  }
+  const parts = full.split("/").filter(Boolean)
+  const crumbs = [{ label: "/", path: "/" }]
+  let current = ""
+  for (const part of parts) {
+    current += `/${part}`
+    crumbs.push({ label: part, path: current })
+  }
+  return crumbs
+}
+
 export function ProjectDialog(props: ProjectDialogProps) {
   const { url } = useSDK()
   const { authHeaders } = useServer()
   const events = useEvents()
+  const { isMobile } = useResponsive()
 
   const [homeDirectory, setHomeDirectory] = createSignal<string | null>(null)
   const [filter, setFilter] = createSignal("")
+  const [browsePath, setBrowsePath] = createSignal("")
   const [results, setResults] = createSignal<string[]>([])
   const [loading, setLoading] = createSignal(false)
   const [selectedIndex, setSelectedIndex] = createSignal(0)
@@ -83,7 +110,7 @@ export function ProjectDialog(props: ProjectDialogProps) {
 
   // Cache for directory listings
   const dirCache = new Map<string, string[]>()
-  let searchToken = 0
+  let loadToken = 0
   let inputRef: HTMLInputElement | undefined
   let cloneUnsubscribe: (() => void) | null = null
 
@@ -106,6 +133,7 @@ export function ProjectDialog(props: ProjectDialogProps) {
   createEffect(() => {
     if (!props.open) {
       setFilter("")
+      setBrowsePath("")
       setResults([])
       setSelectedIndex(0)
       setNewFolderName("")
@@ -128,17 +156,29 @@ export function ProjectDialog(props: ProjectDialogProps) {
   createEffect(() => {
     if (props.open) {
       setShowCloneForm(props.initialView === "clone")
-      // Focus input when dialog opens
-      setTimeout(() => inputRef?.focus(), 50)
+      if (homeDirectory()) setBrowsePath(homeDirectory()!)
+      // Only focus search on desktop; avoid opening the mobile keyboard over the browser.
+      if (!isMobile()) setTimeout(() => inputRef?.focus(), 50)
     }
   })
 
-  // Search directories when filter changes
+  // Browse the current folder, or search when a query is entered.
   createEffect(() => {
-    const value = filter()
+    const query = filter()
     const home = homeDirectory()
+    const path = browsePath()
     if (!props.open || !home) return
-    searchDirectories(value, home)
+    if (query.trim()) {
+      void searchDirectories(query, home)
+      return
+    }
+    void browseDirectory(path || home)
+  })
+
+  createEffect(() => {
+    if (props.open && !browsePath() && homeDirectory()) {
+      setBrowsePath(homeDirectory()!)
+    }
   })
 
   async function getDirs(directory: string): Promise<string[]> {
@@ -157,9 +197,23 @@ export function ProjectDialog(props: ProjectDialogProps) {
     }
   }
 
+  async function browseDirectory(directory: string) {
+    const token = ++loadToken
+    const isActive = () => token === loadToken
+    setLoading(true)
+    try {
+      const dirs = await getDirs(directory)
+      if (!isActive()) return
+      setResults(dirs)
+      setSelectedIndex(-1)
+    } finally {
+      if (isActive()) setLoading(false)
+    }
+  }
+
   async function searchDirectories(value: string, home: string) {
-    const token = ++searchToken
-    const isActive = () => token === searchToken
+    const token = ++loadToken
+    const isActive = () => token === loadToken
 
     setLoading(true)
     const input = value.trim()
@@ -202,8 +256,10 @@ export function ProjectDialog(props: ProjectDialogProps) {
           if (fuzzyMatch) {
             currentDir = fuzzyMatch.obj.path
           } else {
-            setResults([])
-            setLoading(false)
+            if (isActive()) {
+              setResults([])
+              setLoading(false)
+            }
             return
           }
         }
@@ -249,15 +305,29 @@ export function ProjectDialog(props: ProjectDialogProps) {
       setSelectedIndex(0)
     } catch (e) {
       console.error("Search error:", e)
-      setResults([])
+      if (isActive()) setResults([])
     } finally {
-      setLoading(false)
+      if (isActive()) setLoading(false)
     }
   }
 
   function selectProject(path: string) {
     props.onSelect(path)
     props.onClose()
+  }
+
+  function enterDirectory(path: string) {
+    setFilter("")
+    setBrowsePath(trimTrailing(path))
+  }
+
+  function goUp() {
+    const current = trimTrailing(browsePath())
+    const root = trimTrailing(homeDirectory() || "")
+    if (!current || current === "/" || current === root) return
+    const parent = trimTrailing(getDirectory(current))
+    if (!parent) return
+    enterDirectory(parent)
   }
 
   function handleKeyDown(e: KeyboardEvent) {
@@ -272,6 +342,7 @@ export function ProjectDialog(props: ProjectDialogProps) {
   }
 
   function handleInputKeyDown(e: KeyboardEvent) {
+    if (!isSearching()) return
     const items = results()
     
     if (e.key === "ArrowDown") {
@@ -313,17 +384,14 @@ export function ProjectDialog(props: ProjectDialogProps) {
     const name = newFolderName().trim()
     if (!name || !home || creating()) return
 
-    // Determine base directory from current filter
-    let baseDir = home
-    const input = filter().trim()
-    if (input.startsWith("~/")) {
-      const path = input.slice(2)
-      const segments = path.split("/").filter(Boolean)
-      if (segments.length > 0) {
-        baseDir = `${home}/${segments.join("/")}`
+    // Determine the folder that new subfolders are created in.
+    let baseDir = browsePath() || home
+    if (isSearching()) {
+      const input = filter().trim()
+      if (input.startsWith("~/") || input.startsWith("/")) {
+        const full = input.startsWith("~/") ? `${home}/${input.slice(2)}` : input
+        baseDir = trimTrailing(input.endsWith("/") ? full : getDirectory(full)) || home
       }
-    } else if (input.startsWith("/")) {
-      baseDir = input
     }
 
     const fullPath = `${trimTrailing(baseDir)}/${name}`.replace(/\/+/g, "/")
@@ -427,6 +495,13 @@ export function ProjectDialog(props: ProjectDialogProps) {
   }
 
   const home = createMemo(() => homeDirectory() || "")
+  const isSearching = createMemo(() => filter().trim().length > 0)
+  const crumbs = createMemo(() => breadcrumbParts(browsePath(), home()))
+  const canGoUp = createMemo(() => {
+    const current = trimTrailing(browsePath())
+    const root = trimTrailing(home())
+    return !!current && current !== "/" && current !== root
+  })
 
   const backdrop = createBackdropDismiss(props.onClose)
 
@@ -442,7 +517,7 @@ export function ProjectDialog(props: ProjectDialogProps) {
       >
         {/* Dialog */}
         <div
-          class="w-full max-w-lg mx-4 rounded-xl shadow-2xl"
+          class="w-full max-w-lg mx-4 max-h-[90dvh] overflow-y-auto rounded-xl shadow-2xl"
           style={{ background: "var(--background-base)", border: "1px solid var(--border-base)" }}
         >
           {/* Header */}
@@ -455,8 +530,9 @@ export function ProjectDialog(props: ProjectDialogProps) {
             </h2>
             <button
               onClick={() => (showCloneForm() ? setShowCloneForm(false) : props.onClose())}
-              class="p-1 rounded-md transition-colors"
+              class="p-1 mobile:p-2 rounded-md transition-colors"
               style={{ color: "var(--icon-base)" }}
+              aria-label="Close project dialog"
             >
               <X class="w-5 h-5" />
             </button>
@@ -467,24 +543,88 @@ export function ProjectDialog(props: ProjectDialogProps) {
             <Show when={!showCloneForm()}>
               {/* Search input */}
               <div>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={filter()}
-                  onInput={(e) => setFilter(e.currentTarget.value)}
-                  onKeyDown={handleInputKeyDown}
-                  placeholder="Type to search... (Tab to complete, Enter to select)"
-                  aria-label="Search directories"
-                  class="w-full px-3 py-2 rounded-md text-sm font-mono"
-                  style={{
-                    background: "var(--background-stronger)",
-                    border: "1px solid var(--border-base)",
-                    color: "var(--text-base)",
-                  }}
-                />
-                <p class="mt-1 text-xs" style={{ color: "var(--text-weak)" }}>
-                  Use Tab to auto-complete. Click to select, double-click or Enter to open.
-                </p>
+                <div class="relative">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={filter()}
+                    onInput={(e) => setFilter(e.currentTarget.value)}
+                    onKeyDown={handleInputKeyDown}
+                    placeholder="Search folders or enter a path..."
+                    aria-label="Search folders"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck={false}
+                    class="w-full px-3 py-2 pr-10 rounded-md text-sm font-mono"
+                    style={{
+                      background: "var(--background-stronger)",
+                      border: "1px solid var(--border-base)",
+                      color: "var(--text-base)",
+                    }}
+                  />
+                  <Show when={filter()}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilter("")
+                        inputRef?.focus()
+                      }}
+                      class="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center w-8 h-8 mobile:w-9 mobile:h-9 rounded-md transition-colors"
+                      style={{ color: "var(--text-weak)" }}
+                      aria-label="Clear search"
+                    >
+                      <X class="w-4 h-4" />
+                    </button>
+                  </Show>
+                </div>
+                <Show
+                  when={isSearching()}
+                  fallback={
+                    <div class="mt-2 flex items-center gap-1 min-w-0">
+                      <button
+                        type="button"
+                        onClick={goUp}
+                        disabled={!canGoUp()}
+                        class="flex items-center justify-center w-7 h-7 mobile:w-10 mobile:h-10 rounded-md shrink-0 disabled:opacity-30"
+                        style={{ color: "var(--text-weak)" }}
+                        title="Up one folder"
+                        aria-label="Up one folder"
+                      >
+                        <ArrowUp class="w-4 h-4" />
+                      </button>
+                      <nav
+                        class="flex items-center gap-0.5 min-w-0 overflow-x-auto"
+                        aria-label="Current folder"
+                      >
+                        <For each={crumbs()}>
+                          {(crumb, index) => (
+                            <>
+                              <Show when={index() > 0}>
+                                <ChevronRight class="w-3 h-3 shrink-0" style={{ color: "var(--text-weak)" }} />
+                              </Show>
+                              <button
+                                type="button"
+                                onClick={() => enterDirectory(crumb.path)}
+                                class="px-1.5 py-0.5 mobile:min-h-10 rounded text-xs font-mono whitespace-nowrap transition-colors"
+                                style={{
+                                  color: index() === crumbs().length - 1
+                                    ? "var(--text-strong)"
+                                    : "var(--text-weak)",
+                                }}
+                              >
+                                {crumb.label}
+                              </button>
+                            </>
+                          )}
+                        </For>
+                      </nav>
+                    </div>
+                  }
+                >
+                  <p class="mt-1 text-xs" style={{ color: "var(--text-weak)" }}>
+                    Use Tab to complete a path. Select a result, then use Open.
+                  </p>
+                </Show>
               </div>
 
               {/* Results list - fixed height to prevent jumping */}
@@ -492,7 +632,7 @@ export function ProjectDialog(props: ProjectDialogProps) {
                 class="overflow-y-auto rounded-md" 
                 style={{ background: "var(--surface-inset)", height: "16rem" }}
                 role="listbox"
-                aria-label="Directory search results"
+                aria-label={isSearching() ? "Directory search results" : "Folders in current directory"}
               >
                 <Show when={loading()}>
                   <div class="flex items-center justify-center h-full">
@@ -502,8 +642,11 @@ export function ProjectDialog(props: ProjectDialogProps) {
 
                 <Show when={!loading()}>
                   <Show when={results().length === 0}>
-                    <div class="flex items-center justify-center h-full text-sm" style={{ color: "var(--text-weak)" }}>
-                      {filter() ? "No matching directories" : "Type to search directories"}
+                    <div class="flex flex-col items-center justify-center h-full text-sm gap-1" style={{ color: "var(--text-weak)" }}>
+                      <span>{isSearching() ? "No matching directories" : "No folders inside this folder"}</span>
+                      <Show when={!isSearching() && browsePath()}>
+                        <span class="text-xs">You can still open this folder.</span>
+                      </Show>
                     </div>
                   </Show>
 
@@ -519,22 +662,39 @@ export function ProjectDialog(props: ProjectDialogProps) {
                         <button
                           data-result-index={index()}
                           role="option"
-                          aria-selected={isSelected()}
+                          aria-selected={isSearching() && isSelected()}
                           aria-posinset={index() + 1}
                           aria-setsize={totalResults}
-                          onClick={() => setSelectedIndex(index())}
-                          onDblClick={() => selectProject(path)}
-                          class="w-full flex items-center gap-3 px-3 py-2 text-sm text-left transition-colors"
+                          onClick={() => {
+                            if (!isSearching()) {
+                              enterDirectory(path)
+                              return
+                            }
+                            setSelectedIndex(index())
+                          }}
+                          onDblClick={() => {
+                            if (isSearching()) selectProject(path)
+                          }}
+                          class="w-full flex items-center gap-3 px-3 py-2 mobile:min-h-11 text-sm text-left transition-colors"
                           style={{
-                            background: isSelected() ? "color-mix(in srgb, var(--interactive-base) 15%, transparent)" : "transparent",
+                            background: isSearching() && isSelected()
+                              ? "color-mix(in srgb, var(--interactive-base) 15%, transparent)"
+                              : "transparent",
                           }}
                         >
                           <Folder class="w-4 h-4 shrink-0" style={{ color: "var(--interactive-base)" }} />
                           <div class="flex items-center min-w-0 overflow-hidden">
-                            <span class="truncate" style={{ color: "var(--text-weak)" }}>{dir}</span>
-                            <span style={{ color: "var(--text-strong)" }}>{name}</span>
-                            <span style={{ color: "var(--text-weak)" }}>/</span>
+                            <Show when={isSearching()}>
+                              <span class="truncate" style={{ color: "var(--text-weak)" }}>{dir}</span>
+                            </Show>
+                            <span class={isSearching() ? "" : "truncate"} style={{ color: "var(--text-strong)" }}>{name}</span>
+                            <Show when={isSearching()}>
+                              <span style={{ color: "var(--text-weak)" }}>/</span>
+                            </Show>
                           </div>
+                          <Show when={!isSearching()}>
+                            <ChevronRight class="w-4 h-4 ml-auto shrink-0" style={{ color: "var(--text-weak)" }} />
+                          </Show>
                         </button>
                       )
                     }}
@@ -542,18 +702,22 @@ export function ProjectDialog(props: ProjectDialogProps) {
                 </Show>
               </div>
 
-              {/* Open button for selected directory */}
+              {/* Open current folder or selected search result */}
               <div class="flex gap-2">
                 <Button
                   onClick={() => {
-                    const selected = results()[selectedIndex()]
-                    if (selected) selectProject(selected)
+                    if (isSearching()) {
+                      const selected = results()[selectedIndex()]
+                      if (selected) selectProject(selected)
+                      return
+                    }
+                    if (browsePath()) selectProject(browsePath())
                   }}
                   variant="primary"
                   class="flex-1"
-                  disabled={results().length === 0}
+                  disabled={isSearching() ? results().length === 0 : !browsePath()}
                 >
-                  Open
+                  {isSearching() ? "Open" : "Open this folder"}
                 </Button>
               </div>
 

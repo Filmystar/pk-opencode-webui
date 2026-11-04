@@ -285,11 +285,11 @@ export function PickerDialog(props: Props) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="picker-title"
-          class="w-full max-w-md rounded-lg shadow-xl overflow-hidden flex flex-col"
+          class="w-full max-w-md mx-4 rounded-lg shadow-xl overflow-hidden flex flex-col"
           style={{
             background: "var(--background-base)",
             border: "1px solid var(--border-base)",
-            height: "min(500px, 80vh)",
+            height: "min(500px, 80dvh)",
           }}
         >
           {/* Header */}
@@ -303,7 +303,7 @@ export function PickerDialog(props: Props) {
             <button
               ref={closeButtonRef}
               onClick={props.onClose}
-              class="p-1 rounded transition-colors"
+              class="p-1 mobile:p-2 rounded transition-colors"
               style={{ color: "var(--icon-weak)" }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

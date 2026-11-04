@@ -48,6 +48,8 @@ import {
   PinOff,
   Search,
   GripVertical,
+  Home,
+  FolderOpen,
 } from "lucide-solid";
 import { useSync } from "../context/sync";
 import { usePermission } from "../context/permission";
@@ -69,6 +71,8 @@ import { ConstrainDragXAxis } from "../utils/solid-dnd";
 import { useProjects } from "../context/projects";
 import { sessionHasQuestion, buildChildMap, sessionDescendantIds, sessionTreeIsWorking } from "../utils/session-tree-request";
 import { useProjectActivity } from "../context/project-activity";
+import { useResponsive } from "../context/responsive";
+import { lockBodyScroll } from "../utils/scroll-lock";
 import { LOCAL_SERVER_ID } from "../context/server";
 import { legacyStorageValue, serverStorageKey, workspaceStorageKey } from "../utils/storage";
 import { sessionNeighbor } from "../utils/session-load";
@@ -151,6 +155,7 @@ export function Layout(props: ParentProps) {
   const command = useCommand();
   const projects = useProjects();
   const projectActivity = useProjectActivity();
+  const { isMobile } = useResponsive();
   const location = useLocation();
   const navigate = useNavigate();
   const serverId = LOCAL_SERVER_ID;
@@ -163,9 +168,7 @@ export function Layout(props: ParentProps) {
   const [projectDialogOpen, setProjectDialogOpen] = createSignal(false);
   const [renamingId, setRenamingId] = createSignal<string | null>(null);
   const [editTitle, setEditTitle] = createSignal("");
-  const [windowWidth, setWindowWidth] = createSignal(
-    typeof window !== "undefined" ? window.innerWidth : 1200,
-  );
+  const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
   const [sidebarDragging, setSidebarDragging] = createSignal(false);
   const [menuOpenId, setMenuOpenId] = createSignal<string | null>(null);
   const [confirmDeleteSessions, setConfirmDeleteSessions] = createSignal<Session[]>([]);
@@ -187,6 +190,7 @@ export function Layout(props: ParentProps) {
   const [searchFocusIdx, setSearchFocusIdx] = createSignal(-1);
   const searchTimer = { id: undefined as ReturnType<typeof setTimeout> | undefined };
   let searchInputRef: HTMLInputElement | undefined;
+  let mobileNavButton: HTMLButtonElement | undefined;
 
   createEffect(() => projectActivity.setActive(directory));
   onCleanup(() => projectActivity.setActive(undefined));
@@ -212,19 +216,81 @@ export function Layout(props: ParentProps) {
   const [focusedId, setFocusedId] = createSignal<string | null>(null);
   const [menuFocusIndex, setMenuFocusIndex] = createSignal(-1);
 
-  // Responsive breakpoint - collapse sidebar below 900px
-  const COLLAPSE_BREAKPOINT = 900;
-
-  // Effective sidebar state: hidden on settings page or small screens
+  // Effective desktop sidebar state: hidden on settings page or small screens
   const showSidebar = createMemo(() => {
     if (location.pathname.endsWith("/settings")) return false;
-    if (windowWidth() < COLLAPSE_BREAKPOINT) return false;
+    if (isMobile()) return false;
     return sidebarExpanded();
   });
+
+  function openMobileNav() {
+    setMobileNavOpen(true);
+    setMenuOpenId(null);
+    setMenuFocusIndex(-1);
+    queueMicrotask(() => {
+      const nav = document.querySelector('[data-panel="sidebar"]') as HTMLElement | null;
+      nav?.focus();
+    });
+  }
+
+  function closeMobileNav(restoreFocus = false) {
+    if (!mobileNavOpen()) return;
+    setMobileNavOpen(false);
+    if (restoreFocus) queueMicrotask(() => mobileNavButton?.focus());
+  }
+
+  function handleMobileNavKeyDown(e: KeyboardEvent) {
+    if (!isMobile() || !mobileNavOpen()) return;
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault();
+      closeMobileNav(true);
+      return;
+    }
+    if (e.key !== "Tab") return;
+
+    const focusables = Array.from(
+      (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (document.activeElement === e.currentTarget) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return;
+    }
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   // Reset dragging state when sidebar hides (unmount mid-drag safety)
   createEffect(() => {
     if (!showSidebar()) setSidebarDragging(false);
+  });
+
+  createEffect(() => {
+    if (!isMobile()) setMobileNavOpen(false);
+  });
+
+  createEffect(
+    on(
+      () => location.pathname,
+      () => setMobileNavOpen(false),
+      { defer: true },
+    ),
+  );
+
+  createEffect(() => {
+    if (!isMobile() || !mobileNavOpen()) return;
+    const release = lockBodyScroll();
+    onCleanup(release);
   });
 
   // Load state from storage
@@ -285,18 +351,11 @@ export function Layout(props: ParentProps) {
     }
 
     // DirectoryLayout records the current project; keep its sidebar open here.
-    if (directory) {
+    if (directory && !isMobile()) {
       // Ensure sidebar is open when navigating to a project
       setSidebarExpanded(true);
       localStorage.setItem(sidebarExpandedKey, "true");
     }
-
-    // Resize listener for responsive sidebar
-    function handleResize() {
-      setWindowWidth(window.innerWidth);
-    }
-    window.addEventListener("resize", handleResize);
-    onCleanup(() => window.removeEventListener("resize", handleResize));
   });
 
   function toggleSidebar() {
@@ -515,7 +574,7 @@ export function Layout(props: ParentProps) {
         </Show>
         <Show when={renamingId() !== session.id}>
           <div
-            class={`absolute right-0 top-0 bottom-0 items-center rounded-r-md ${menuOpenId() === session.id ? "flex" : focusedId() === session.id ? "hidden" : "hidden group-hover:flex group-focus-within:flex"}`}
+            class={`absolute right-0 top-0 bottom-0 items-center rounded-r-md ${menuOpenId() === session.id || isMobile() ? "flex" : focusedId() === session.id ? "hidden" : "hidden group-hover:flex group-focus-within:flex"}`}
             style={{ "pointer-events": "none" }}
           >
              <div
@@ -575,7 +634,7 @@ export function Layout(props: ParentProps) {
                   <Show when={showPinItem()}>
                     <button
                       data-menu-item
-                      class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors"
+                      class="w-full flex items-center gap-2 px-3 py-1.5 mobile:min-h-11 text-sm text-left transition-colors"
                       style={{
                         color: "var(--text-base)",
                         background: menuFocusIndex() === 0 ? "var(--surface-inset)" : "transparent",
@@ -603,7 +662,7 @@ export function Layout(props: ParentProps) {
                   {/* Rename */}
                   <button
                     data-menu-item
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors"
+                    class="w-full flex items-center gap-2 px-3 py-1.5 mobile:min-h-11 text-sm text-left transition-colors"
                     style={{
                       color: "var(--text-base)",
                       background: menuFocusIndex() === idx(1) ? "var(--surface-inset)" : "transparent",
@@ -628,7 +687,7 @@ export function Layout(props: ParentProps) {
                   {/* Archive */}
                   <button
                     data-menu-item
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors"
+                    class="w-full flex items-center gap-2 px-3 py-1.5 mobile:min-h-11 text-sm text-left transition-colors"
                     style={{
                       color: "var(--text-base)",
                       background: menuFocusIndex() === idx(2) ? "var(--surface-inset)" : "transparent",
@@ -655,7 +714,7 @@ export function Layout(props: ParentProps) {
                   {/* Delete */}
                   <button
                     data-menu-item
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors"
+                    class="w-full flex items-center gap-2 px-3 py-1.5 mobile:min-h-11 text-sm text-left transition-colors"
                     style={{
                       color: "var(--text-critical-base)",
                       background: menuFocusIndex() === idx(3) ? "var(--surface-inset)" : "transparent",
@@ -686,6 +745,7 @@ export function Layout(props: ParentProps) {
   }
 
   function handleProjectSelect(worktree: string) {
+    closeMobileNav();
     projects.touch(worktree);
     navigate(`/${base64Encode(worktree)}/session`);
   }
@@ -1468,6 +1528,7 @@ export function Layout(props: ParentProps) {
 
   function createNewSession() {
     if (!directory) return;
+    closeMobileNav();
     navigate(`/${dirSlug()}/session?new=${crypto.randomUUID()}`);
   }
 
@@ -1636,24 +1697,28 @@ export function Layout(props: ParentProps) {
   function navigateToProject(worktree: string) {
     // Use router navigation - DirectoryLayout uses keyed For
     // to force full remount when directory changes
-    // Also ensure sidebar is expanded when selecting a project
-    setSidebarExpanded(true);
-    try {
-      localStorage.setItem(sidebarExpandedKey, "true");
-    } catch (e) {
-      console.error("Failed to save sidebar state:", e);
+    // Also ensure the desktop sidebar is expanded when selecting a project.
+    if (!isMobile()) {
+      setSidebarExpanded(true);
+      try {
+        localStorage.setItem(sidebarExpandedKey, "true");
+      } catch (e) {
+        console.error("Failed to save sidebar state:", e);
+      }
     }
+    closeMobileNav();
     projects.touch(worktree);
     navigate(`/${base64Encode(worktree)}/session`);
   }
 
   function navigateToHome() {
+    closeMobileNav();
     navigate("/");
   }
 
   return (
     <div
-      class="flex h-screen"
+      class="flex app-shell"
       style={{ background: "var(--background-stronger)" }}
     >
       {/* Project Dialog */}
@@ -1663,9 +1728,10 @@ export function Layout(props: ParentProps) {
         onSelect={handleProjectSelect}
       />
 
-      {/* Left: Project Icons Strip (always visible) */}
-      <div
-        class="w-16 shrink-0 flex flex-col items-center"
+      {/* Left: Project Icons Strip (desktop only) */}
+      <Show when={!isMobile()}>
+        <div
+          class="w-16 shrink-0 flex flex-col items-center"
         style={{
           background: "var(--background-base)",
           "border-right": "1px solid var(--border-base)",
@@ -1780,10 +1846,20 @@ export function Layout(props: ParentProps) {
             <Settings class="w-5 h-5" />
           </button>
         </div>
-      </div>
+        </div>
+      </Show>
 
-      {/* Sessions Panel (collapsible) */}
+      {/* Sessions Panel (desktop inline / mobile drawer) */}
+      <Show when={isMobile() && mobileNavOpen()}>
+        <div
+          class="fixed inset-0 z-[70] bg-black/40"
+          aria-hidden="true"
+          onClick={() => closeMobileNav(true)}
+        />
+      </Show>
+      <Show when={!isMobile() || mobileNavOpen()}>
       <nav
+        id={isMobile() ? "mobile-session-drawer" : undefined}
         data-panel="sidebar"
         tabIndex={-1}
         aria-label="Session list"
@@ -1799,18 +1875,31 @@ export function Layout(props: ParentProps) {
             }
           }
         }}
-        onKeyDown={handleSessionListKeyDown}
-        class={`shrink-0 flex flex-col focus-visible:outline-2 focus-visible:outline-[var(--interactive-base)] focus-visible:outline-offset-[-2px] ${sidebarDragging() ? "" : "transition-all duration-200"}`}
+        onKeyDown={(e) => {
+          handleSessionListKeyDown(e);
+          handleMobileNavKeyDown(e);
+        }}
+        role={isMobile() ? "dialog" : undefined}
+        aria-modal={isMobile() ? "true" : undefined}
+        class={`flex flex-col focus-visible:outline-2 focus-visible:outline-[var(--interactive-base)] focus-visible:outline-offset-[-2px] ${isMobile() ? "fixed left-0 top-0 z-[80] shadow-xl" : `shrink-0 ${sidebarDragging() ? "" : "transition-all duration-200"}`}`}
         style={{
-          width: showSidebar() ? `${layout.sidebar.width()}px` : "0px",
+          width: isMobile()
+            ? "min(85vw, 320px)"
+            : showSidebar()
+              ? `${layout.sidebar.width()}px`
+              : "0px",
+          height: isMobile() ? "100dvh" : undefined,
+          "padding-top": isMobile() ? "var(--safe-area-top)" : undefined,
+          "padding-bottom": isMobile() ? "max(0.5rem, var(--safe-area-bottom))" : undefined,
           overflow: "hidden",
           background: "var(--background-stronger)",
-          "border-right": showSidebar()
-            ? "1px solid var(--border-base)"
-            : "none",
+          "border-right":
+            isMobile() || showSidebar()
+              ? "1px solid var(--border-base)"
+              : "none",
         }}
       >
-        <div class="h-full flex flex-col" style={{ "min-width": `${layout.sidebar.width()}px` }}>
+        <div class="h-full flex flex-col" style={{ "min-width": isMobile() ? "0" : `${layout.sidebar.width()}px` }}>
           {/* Project Header with collapse toggle */}
           <div
             class="px-3 h-12 flex items-center gap-2"
@@ -1834,21 +1923,73 @@ export function Layout(props: ParentProps) {
               </div>
             </div>
             <button
-              onClick={toggleSidebar}
-              class="p-1 rounded transition-colors shrink-0"
+              onClick={() => (isMobile() ? closeMobileNav(true) : toggleSidebar())}
+              class="w-10 h-10 -mr-1 flex items-center justify-center rounded transition-colors shrink-0"
               style={{ color: "var(--icon-base)" }}
-              title="Collapse Sidebar (Ctrl+B)"
+              title={isMobile() ? "Close sessions" : "Collapse Sidebar (Ctrl+B)"}
+              aria-label={isMobile() ? "Close sessions" : "Collapse sidebar"}
             >
               <ChevronLeft class="w-4 h-4" />
             </button>
           </div>
+
+          {/* Mobile navigation actions (replaces the desktop project strip) */}
+          <Show when={isMobile()}>
+            <div class="px-3 py-2 grid grid-cols-2 gap-1" style={{ "border-bottom": "1px solid var(--border-base)" }}>
+              <button
+                type="button"
+                onClick={navigateToHome}
+                class="flex items-center gap-2 min-h-11 px-2 py-2 rounded-md text-xs text-left"
+                style={{ color: "var(--text-base)" }}
+              >
+                <Home class="w-4 h-4 shrink-0" style={{ color: "var(--icon-base)" }} />
+                <span class="truncate">Home</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileNav();
+                  setProjectDialogOpen(true);
+                }}
+                class="flex items-center gap-2 min-h-11 px-2 py-2 rounded-md text-xs text-left"
+                style={{ color: "var(--text-base)" }}
+              >
+                <FolderOpen class="w-4 h-4 shrink-0" style={{ color: "var(--icon-base)" }} />
+                <span class="truncate">Switch project</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileNav();
+                  navigate(`/${dirSlug()}/settings`);
+                }}
+                class="flex items-center gap-2 min-h-11 px-2 py-2 rounded-md text-xs text-left"
+                style={{ color: "var(--text-base)" }}
+              >
+                <Settings class="w-4 h-4 shrink-0" style={{ color: "var(--icon-base)" }} />
+                <span class="truncate">Settings</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileNav();
+                  terminal.toggle(directory);
+                }}
+                class="flex items-center gap-2 min-h-11 px-2 py-2 rounded-md text-xs text-left"
+                style={{ color: "var(--text-base)" }}
+              >
+                <SquareTerminal class="w-4 h-4 shrink-0" style={{ color: "var(--icon-base)" }} />
+                <span class="truncate">Terminal</span>
+              </button>
+            </div>
+          </Show>
 
           {/* New Session Button */}
           <div class="px-3 py-2 relative">
             <Button
               onClick={createNewSession}
               variant="ghost"
-              class="w-full justify-start"
+              class="w-full justify-start mobile:min-h-11"
               size="sm"
             >
               <Plus class="w-4 h-4" />
@@ -1859,7 +2000,7 @@ export function Layout(props: ParentProps) {
           {/* Session Search */}
           <div class="px-3 pb-2">
             <div
-              class="flex items-center gap-2 px-2.5 py-1.5 rounded-md text-sm"
+              class="flex items-center gap-2 px-2.5 py-1.5 mobile:min-h-11 rounded-md text-sm"
               style={{
                 background: "var(--surface-inset)",
                 border: "1px solid var(--border-base)",
@@ -1895,7 +2036,7 @@ export function Layout(props: ParentProps) {
                   clearSearch();
                   searchInputRef?.focus();
                 }}
-                class="p-0.5 rounded transition-colors shrink-0"
+                class="p-0.5 mobile:p-2 rounded transition-colors shrink-0"
                 style={{
                   color: "var(--icon-weak)",
                   opacity: searchQuery().trim() ? 1 : 0,
@@ -2000,7 +2141,7 @@ export function Layout(props: ParentProps) {
                             onClick={() => clearSearch(session.id)}
                             aria-current={isActive(session.id) ? "page" : undefined}
                             tabIndex={-1}
-                            class="flex items-center gap-2 pl-8 pr-2.5 py-2 rounded-md text-sm transition-colors"
+                            class="flex items-center gap-2 pl-8 pr-2.5 py-2 mobile:min-h-11 rounded-md text-sm transition-colors"
                             style={{
                               color: isActive(session.id) || focused()
                                 ? "var(--text-interactive-base)"
@@ -2173,7 +2314,7 @@ export function Layout(props: ParentProps) {
                   <div class="pt-2 pb-1">
                     <button
                       onClick={toggleShowArchived}
-                      class="flex items-center gap-2 px-2.5 py-1.5 w-full text-xs rounded-md transition-colors"
+                      class="flex items-center gap-2 px-2.5 py-1.5 mobile:min-h-11 w-full text-xs rounded-md transition-colors"
                       style={{ color: "var(--text-weak)" }}
                       onMouseEnter={(e) =>
                         (e.currentTarget.style.background =
@@ -2224,7 +2365,7 @@ export function Layout(props: ParentProps) {
                             <A
                               href={`/${dirSlug()}/session/${session.id}`}
                               aria-current={isActive(session.id) ? "page" : undefined}
-                              class="flex items-center gap-2 pl-8 pr-2.5 py-2 rounded-md text-sm transition-colors"
+                              class="flex items-center gap-2 pl-8 pr-2.5 py-2 mobile:min-h-11 rounded-md text-sm transition-colors"
                               style={{
                                 color: isActive(session.id)
                                   ? "var(--text-interactive-base)"
@@ -2260,7 +2401,7 @@ export function Layout(props: ParentProps) {
                               </span>
                             </A>
                             <div
-                              class={`absolute right-0 top-0 bottom-0 items-center rounded-r-md ${menuOpenId() === session.id ? "flex" : "hidden group-hover:flex group-focus-within:flex"}`}
+                              class={`absolute right-0 top-0 bottom-0 items-center rounded-r-md ${menuOpenId() === session.id || isMobile() ? "flex" : "hidden group-hover:flex group-focus-within:flex"}`}
                               style={{ "pointer-events": "none" }}
                             >
                               <div
@@ -2285,7 +2426,7 @@ export function Layout(props: ParentProps) {
                                     setMenuOpenId(opening ? session.id : null);
                                     setMenuFocusIndex(opening ? 0 : -1);
                                   }}
-                                  class="p-1 rounded transition-colors"
+                                  class="p-1 mobile:p-2 mobile:w-9 mobile:h-9 mobile:flex mobile:items-center mobile:justify-center rounded transition-colors"
                                   style={{ color: "var(--icon-weak)" }}
                                   onMouseEnter={(e) =>
                                     (e.currentTarget.style.color =
@@ -2318,7 +2459,7 @@ export function Layout(props: ParentProps) {
                                     <button
                                       data-menu-item
                                       role="menuitem"
-                                      class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors"
+                                      class="w-full flex items-center gap-2 px-3 py-1.5 mobile:min-h-11 text-sm text-left transition-colors"
                                       style={{
                                         color: "var(--text-base)",
                                         background: menuFocusIndex() === 0 ? "var(--surface-inset)" : "transparent",
@@ -2344,7 +2485,7 @@ export function Layout(props: ParentProps) {
                                     <button
                                       data-menu-item
                                       role="menuitem"
-                                      class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors"
+                                      class="w-full flex items-center gap-2 px-3 py-1.5 mobile:min-h-11 text-sm text-left transition-colors"
                                       style={{
                                         color: "var(--text-critical-base)",
                                         background: menuFocusIndex() === 1 ? "var(--surface-inset)" : "transparent",
@@ -2403,6 +2544,7 @@ export function Layout(props: ParentProps) {
           </div>
         </div>
       </nav>
+      </Show>
 
       {/* Sidebar resize handle */}
       <Show when={showSidebar()}>
@@ -2429,7 +2571,7 @@ export function Layout(props: ParentProps) {
         when={
           !sidebarExpanded() &&
           !location.pathname.endsWith("/settings") &&
-          windowWidth() >= COLLAPSE_BREAKPOINT
+          !isMobile()
         }
       >
         <button
@@ -2449,6 +2591,70 @@ export function Layout(props: ParentProps) {
 
       {/* Main Content + Terminal */}
       <div class="flex-1 flex flex-col overflow-hidden">
+        <Show when={isMobile()}>
+          <div
+            class="shrink-0"
+            style={{
+              background: "var(--background-base)",
+              "border-bottom": "1px solid var(--border-base)",
+              "padding-top": "var(--safe-area-top)",
+            }}
+          >
+            <div class="flex items-center gap-1 px-2 h-12">
+              <button
+                type="button"
+                onClick={navigateToHome}
+                class="w-11 h-11 flex items-center justify-center rounded-md shrink-0"
+                style={{ color: "var(--icon-base)" }}
+                aria-label="Home"
+                title="Home"
+              >
+                <Home class="w-5 h-5" />
+              </button>
+              <button
+                ref={mobileNavButton}
+                type="button"
+                onClick={openMobileNav}
+                class="flex items-center gap-2 min-w-0 flex-1 px-1 py-2 rounded-md text-left"
+                aria-label="Open project and sessions"
+                aria-expanded={mobileNavOpen()}
+                aria-controls="mobile-session-drawer"
+              >
+                <Show when={currentProject()}>
+                  {(project) => <ProjectAvatar project={project()} size="small" badge={currentProjectBadge()} />}
+                </Show>
+                <span class="min-w-0 flex-1 truncate text-sm font-medium" style={{ color: "var(--text-strong)" }}>
+                  {projectName()}
+                </span>
+                <ChevronDown class="w-4 h-4 shrink-0" style={{ color: "var(--icon-weak)" }} />
+              </button>
+              <button
+                type="button"
+                onClick={createNewSession}
+                class="w-11 h-11 flex items-center justify-center rounded-md shrink-0"
+                style={{ color: "var(--icon-base)" }}
+                aria-label="New session"
+                title="New session"
+              >
+                <Plus class="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileNav();
+                  command.openPalette();
+                }}
+                class="w-11 h-11 flex items-center justify-center rounded-md shrink-0"
+                style={{ color: "var(--icon-base)" }}
+                aria-label="Search and commands"
+                title="Search and commands"
+              >
+                <Search class="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </Show>
+
         <main
           class="flex-1 flex flex-col overflow-hidden"
           style={{ background: "var(--background-stronger)" }}
@@ -2457,6 +2663,13 @@ export function Layout(props: ParentProps) {
         </main>
 
         {/* Terminal Panel */}
+        <Show when={isMobile() && terminal.opened()}>
+          <div
+            class="fixed inset-0 z-[85] bg-black/40"
+            onClick={() => terminal.toggle(directory)}
+            aria-hidden="true"
+          />
+        </Show>
         <Show
           when={
             terminal.sessions().length > 0 ||
@@ -2467,11 +2680,11 @@ export function Layout(props: ParentProps) {
           <div
             data-panel="terminal"
             tabIndex={-1}
-            class="flex flex-col relative"
+            class="flex flex-col relative mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[86] mobile:rounded-t-xl mobile:shadow-2xl mobile-pb-safe"
             style={{
               height:
                 terminal.opened() || terminal.error() || terminal.creating()
-                  ? `${terminal.height()}px`
+                  ? isMobile() ? "min(60dvh, 420px)" : `${terminal.height()}px`
                   : "0px",
               overflow: "hidden",
               "border-top":
@@ -2483,7 +2696,7 @@ export function Layout(props: ParentProps) {
             }}
           >
             {/* Resize handle */}
-            <Show when={terminal.opened()}>
+            <Show when={terminal.opened() && !isMobile()}>
               <div
                 class="absolute top-0 left-0 right-0 h-1 cursor-ns-resize z-10 group"
                 style={{ background: "transparent" }}
@@ -2545,7 +2758,7 @@ export function Layout(props: ParentProps) {
                 </div>
                 <button
                   onClick={() => terminal.clearError()}
-                  class="p-1 rounded hover:bg-white/10"
+                  class="p-1 mobile:p-2 rounded hover:bg-white/10"
                   style={{ color: "var(--icon-base)" }}
                 >
                   <X class="w-4 h-4" />
@@ -2570,12 +2783,12 @@ export function Layout(props: ParentProps) {
                 class="flex items-center justify-between px-3 py-1.5 shrink-0"
                 style={{ "border-bottom": "1px solid var(--border-base)" }}
               >
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 min-w-0 overflow-x-auto">
                   <For each={terminal.sessions()}>
                     {(session) => (
                       <div
                         onClick={() => terminal.setActive(session.id)}
-                        class="flex items-center gap-1.5 px-2 py-1 text-xs rounded transition-colors cursor-pointer"
+                        class="flex items-center gap-1.5 px-2 py-1 mobile:min-h-10 text-xs rounded transition-colors cursor-pointer"
                         style={{
                           background:
                             terminal.active() === session.id
@@ -2594,7 +2807,7 @@ export function Layout(props: ParentProps) {
                             e.stopPropagation();
                             terminal.close(session.id);
                           }}
-                          class="ml-1 p-0.5 rounded hover:bg-white/10"
+                          class="ml-1 p-0.5 mobile:p-1.5 rounded hover:bg-white/10"
                           style={{ color: "var(--icon-weak)" }}
                         >
                           <X class="w-3 h-3" />
@@ -2604,7 +2817,7 @@ export function Layout(props: ParentProps) {
                   </For>
                   <button
                     onClick={() => terminal.create(directory)}
-                    class="p-1 rounded transition-colors"
+                    class="p-1 mobile:p-2 rounded transition-colors"
                     style={{ color: "var(--icon-weak)" }}
                     title="New Terminal"
                   >
@@ -2614,11 +2827,12 @@ export function Layout(props: ParentProps) {
 
                 <button
                   onClick={() => terminal.toggle(directory)}
-                  class="p-1 rounded transition-colors"
+                  class="p-1 mobile:p-2 rounded transition-colors shrink-0"
                   style={{ color: "var(--icon-weak)" }}
                   title="Close Terminal"
+                  aria-label="Close terminal"
                 >
-                  <ChevronDown class="w-4 h-4" />
+                  {isMobile() ? <X class="w-4 h-4" /> : <ChevronDown class="w-4 h-4" />}
                 </button>
               </div>
 

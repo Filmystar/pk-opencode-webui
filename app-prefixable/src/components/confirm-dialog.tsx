@@ -101,7 +101,7 @@ export function ConfirmDialog(props: Props) {
             aria-modal="true"
             aria-labelledby="confirm-title"
             aria-describedby="confirm-message"
-            class="w-full max-w-sm rounded-lg shadow-xl overflow-hidden"
+            class="w-full max-w-sm mx-4 max-h-[85dvh] rounded-lg shadow-xl overflow-y-auto"
             style={{
               background: "var(--background-base)",
               border: "1px solid var(--border-base)",
@@ -125,7 +125,7 @@ export function ConfirmDialog(props: Props) {
                   type="button"
                   onClick={props.onCancel}
                   disabled={props.cancelDisabled}
-                  class="px-4 py-2 text-sm font-medium rounded-md transition-colors"
+                  class="px-4 py-2 mobile:min-h-11 text-sm font-medium rounded-md transition-colors"
                   style={{
                     background: "var(--surface-inset)",
                     color: "var(--text-base)",
@@ -138,7 +138,7 @@ export function ConfirmDialog(props: Props) {
                   type="button"
                   onClick={props.onConfirm}
                   disabled={props.confirmDisabled}
-                  class="px-4 py-2 text-sm font-medium rounded-md transition-colors"
+                  class="px-4 py-2 mobile:min-h-11 text-sm font-medium rounded-md transition-colors"
                   style={{
                     ...confirmStyle(),
                     ...(props.confirmDisabled ? { opacity: "0.6", cursor: "not-allowed" } : {}),

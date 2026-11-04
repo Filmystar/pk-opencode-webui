@@ -45,7 +45,7 @@ export const ImageAttachments: Component<Props> = (props) => {
               <button
                 type="button"
                 onClick={() => props.onRemove(attachment.id)}
-                class="absolute top-0.5 right-0.5 p-0.5 rounded-full transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                class="absolute top-0.5 right-0.5 p-1 mobile:p-1.5 rounded-full transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 mobile:opacity-100"
                 style={{
                   background: "rgba(0, 0, 0, 0.6)",
                   color: "white",

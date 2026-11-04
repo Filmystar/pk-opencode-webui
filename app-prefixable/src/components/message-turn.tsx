@@ -686,7 +686,7 @@ export function MessageTurn(props: {
     >
       {/* Turn header */}
       <div
-        class="flex items-start gap-3 px-4 py-3 transition-colors group"
+        class="flex items-start gap-3 px-3 sm:px-4 py-3 transition-colors group"
         style={{
           background: expanded() ? "var(--surface-inset)" : "transparent",
         }}
@@ -787,7 +787,7 @@ export function MessageTurn(props: {
               e.stopPropagation()
               setDetailsOpen(!detailsOpen())
             }}
-            class="shrink-0 p-1 rounded transition-colors"
+            class="shrink-0 flex items-center justify-center p-1 mobile:w-10 mobile:h-10 rounded transition-colors"
             style={{ color: detailsOpen() || hovered() ? "var(--text-strong)" : "var(--icon-weak)" }}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
@@ -807,7 +807,7 @@ export function MessageTurn(props: {
               e.stopPropagation()
               copy()
             }}
-            class="shrink-0 p-1.5 rounded transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+            class="shrink-0 flex items-center justify-center p-1.5 mobile:w-10 mobile:h-10 rounded transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 mobile:opacity-100"
             classList={{ "opacity-100": focused() || copied() }}
             style={{
               background: "var(--surface-inset)",
@@ -848,7 +848,7 @@ export function MessageTurn(props: {
       {/* Expanded content */}
       <Show when={expanded()}>
         <div
-          class="px-4 py-3 space-y-4"
+          class="px-3 sm:px-4 py-3 space-y-4"
           style={{
             "border-top": "1px solid var(--border-base)",
             background: "var(--background-stronger)",

@@ -4,6 +4,9 @@ export default {
   content: ["./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      screens: {
+        mobile: { max: "899.98px" },
+      },
       colors: {
         brand: {
           50: "#f5f5ff",

@@ -198,7 +198,7 @@ export function CommandPalette() {
     <Show when={command.paletteOpen()}>
       <Portal>
         <div
-          class="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[12vh]"
+          class="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[12vh] mobile:px-2 mobile:pt-[6vh]"
           style={{ background: "rgba(0,0,0,0.5)" }}
           onMouseDown={backdrop.onMouseDown}
           onClick={backdrop.onClick}
@@ -210,7 +210,7 @@ export function CommandPalette() {
             aria-modal="true"
             aria-label="Command Palette"
             class="w-full max-w-xl rounded-xl shadow-xl overflow-hidden flex flex-col"
-            style={{ background: "var(--background-base)", border: "1px solid var(--border-base)", "max-height": "min(560px, 72vh)" }}
+            style={{ background: "var(--background-base)", border: "1px solid var(--border-base)", "max-height": "min(560px, 72dvh)" }}
             onKeyDown={keydown}
           >
             <div class="p-3" style={{ "border-bottom": "1px solid var(--border-base)" }}>

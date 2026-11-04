@@ -104,7 +104,8 @@ export function ProjectPicker() {
   }
 
   return (
-    <div class="mx-auto mt-40 w-full md:w-auto px-4 max-w-xl">
+    <div class="h-full overflow-y-auto">
+    <div class="mx-auto pt-40 mobile:pt-16 pb-8 w-full md:w-auto px-4 max-w-xl">
       {/* Logo */}
       <OpenCodeWordmark class="w-full md:w-xl opacity-12 mx-auto" />
 
@@ -176,6 +177,7 @@ export function ProjectPicker() {
         onSelect={handleProjectSelect}
         initialView={dialogView()}
       />
+    </div>
     </div>
   )
 }

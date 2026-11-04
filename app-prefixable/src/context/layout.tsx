@@ -5,6 +5,7 @@ import {
   type ParentProps,
 } from "solid-js";
 import { useSDK } from "./sdk";
+import { useResponsive } from "./responsive";
 import { LOCAL_SERVER_ID } from "./server";
 import { legacyStorageValue, workspaceStorageKey } from "../utils/storage";
 
@@ -151,6 +152,7 @@ function loadState(key: string, serverId: string): LayoutState {
 
 export function LayoutProvider(props: ParentProps) {
   const { directory } = useSDK();
+  const { isMobile } = useResponsive();
   const storageKey = workspaceStorageKey(LOCAL_SERVER_ID, directory ?? "", "layout");
   const initial = loadState(storageKey, LOCAL_SERVER_ID);
 
@@ -168,6 +170,11 @@ export function LayoutProvider(props: ParentProps) {
   const [infoWidth, setInfoWidth] = createSignal(
     initial.info.width ?? DEFAULT_INFO_WIDTH,
   );
+
+  // Ephemeral mobile panel state — mobile overlays must not overwrite the
+  // persisted desktop layout.
+  const [mobileReviewOpened, setMobileReviewOpened] = createSignal(false);
+  const [mobileInfoOpened, setMobileInfoOpened] = createSignal(false);
 
   // Sidebar state (clamp loaded value to valid range)
   const [sidebarWidth, setSidebarWidth] = createSignal(
@@ -200,18 +207,32 @@ export function LayoutProvider(props: ParentProps) {
 
   const value: LayoutContextValue = {
     review: {
-      opened: reviewOpened,
+      opened: () => (isMobile() ? mobileReviewOpened() : reviewOpened()),
       width: reviewWidth,
       mode: reviewMode,
       toggle: () => {
+        if (isMobile()) {
+          setMobileInfoOpened(false);
+          setMobileReviewOpened((v) => !v);
+          return;
+        }
         setReviewOpened((v) => !v);
         persist();
       },
       open: () => {
+        if (isMobile()) {
+          setMobileInfoOpened(false);
+          setMobileReviewOpened(true);
+          return;
+        }
         setReviewOpened(true);
         persist();
       },
       close: () => {
+        if (isMobile()) {
+          setMobileReviewOpened(false);
+          return;
+        }
         setReviewOpened(false);
         persist();
       },
@@ -226,17 +247,31 @@ export function LayoutProvider(props: ParentProps) {
       },
     },
     info: {
-      opened: infoOpened,
+      opened: () => (isMobile() ? mobileInfoOpened() : infoOpened()),
       width: infoWidth,
       toggle: () => {
+        if (isMobile()) {
+          setMobileReviewOpened(false);
+          setMobileInfoOpened((v) => !v);
+          return;
+        }
         setInfoOpened((v) => !v);
         persist();
       },
       open: () => {
+        if (isMobile()) {
+          setMobileReviewOpened(false);
+          setMobileInfoOpened(true);
+          return;
+        }
         setInfoOpened(true);
         persist();
       },
       close: () => {
+        if (isMobile()) {
+          setMobileInfoOpened(false);
+          return;
+        }
         setInfoOpened(false);
         persist();
       },

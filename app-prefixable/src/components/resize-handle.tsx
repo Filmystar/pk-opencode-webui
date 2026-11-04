@@ -1,4 +1,5 @@
 import { onCleanup } from "solid-js"
+import { lockBodyScroll } from "../utils/scroll-lock"
 
 export interface ResizeHandleProps {
   direction: "horizontal" | "vertical"
@@ -15,6 +16,7 @@ export interface ResizeHandleProps {
 
 export function ResizeHandle(props: ResizeHandleProps) {
   let cleanup: (() => void) | null = null
+  let releaseScroll: (() => void) | null = null
   let dragging = false
 
   onCleanup(() => {
@@ -25,7 +27,8 @@ export function ResizeHandle(props: ResizeHandleProps) {
     }
   })
 
-  const handleMouseDown = (e: MouseEvent) => {
+  const handlePointerDown = (e: PointerEvent) => {
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return
     e.preventDefault()
     const edge = props.edge ?? (props.direction === "vertical" ? "start" : "end")
     const start = props.direction === "horizontal" ? e.clientX : e.clientY
@@ -34,9 +37,9 @@ export function ResizeHandle(props: ResizeHandleProps) {
 
     dragging = true
     document.body.style.userSelect = "none"
-    document.body.style.overflow = "hidden"
+    releaseScroll = lockBodyScroll()
 
-    const onMouseMove = (moveEvent: MouseEvent) => {
+    const onPointerMove = (moveEvent: PointerEvent) => {
       const pos = props.direction === "horizontal" ? moveEvent.clientX : moveEvent.clientY
       const delta =
         props.direction === "vertical"
@@ -51,12 +54,14 @@ export function ResizeHandle(props: ResizeHandleProps) {
       props.onResize(clamped)
     }
 
-    const onMouseUp = () => {
+    const onPointerUp = () => {
       dragging = false
       document.body.style.userSelect = ""
-      document.body.style.overflow = ""
-      document.removeEventListener("mousemove", onMouseMove)
-      document.removeEventListener("mouseup", onMouseUp)
+      releaseScroll?.()
+      releaseScroll = null
+      document.removeEventListener("pointermove", onPointerMove)
+      document.removeEventListener("pointerup", onPointerUp)
+      document.removeEventListener("pointercancel", onPointerUp)
       cleanup = null
 
       const threshold = props.collapseThreshold ?? 0
@@ -68,13 +73,16 @@ export function ResizeHandle(props: ResizeHandleProps) {
 
     cleanup = () => {
       document.body.style.userSelect = ""
-      document.body.style.overflow = ""
-      document.removeEventListener("mousemove", onMouseMove)
-      document.removeEventListener("mouseup", onMouseUp)
+      releaseScroll?.()
+      releaseScroll = null
+      document.removeEventListener("pointermove", onPointerMove)
+      document.removeEventListener("pointerup", onPointerUp)
+      document.removeEventListener("pointercancel", onPointerUp)
     }
 
-    document.addEventListener("mousemove", onMouseMove)
-    document.addEventListener("mouseup", onMouseUp)
+    document.addEventListener("pointermove", onPointerMove)
+    document.addEventListener("pointerup", onPointerUp)
+    document.addEventListener("pointercancel", onPointerUp)
   }
 
   const isHorizontal = () => props.direction === "horizontal"
@@ -84,11 +92,12 @@ export function ResizeHandle(props: ResizeHandleProps) {
       class={`${props.class ?? ""} group flex items-center justify-center`}
       style={{
         cursor: isHorizontal() ? "col-resize" : "row-resize",
-        width: isHorizontal() ? "4px" : "100%",
-        height: isHorizontal() ? "100%" : "4px",
+        width: isHorizontal() ? "6px" : "100%",
+        height: isHorizontal() ? "100%" : "8px",
         "flex-shrink": 0,
+        "touch-action": "none",
       }}
-      onMouseDown={handleMouseDown}
+      onPointerDown={handlePointerDown}
     >
       <div
         class="transition-colors group-hover:bg-[var(--interactive-base)]"

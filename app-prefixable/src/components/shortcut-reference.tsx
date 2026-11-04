@@ -61,7 +61,7 @@ export function ShortcutReference() {
             </h2>
             <button
               onClick={close}
-              class="p-1 rounded transition-colors"
+              class="p-1 mobile:p-2 rounded transition-colors"
               style={{ color: "var(--icon-base)" }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

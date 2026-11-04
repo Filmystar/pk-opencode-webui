@@ -12,6 +12,7 @@ import { useSDK } from "../context/sdk";
 import { sessionStatusEvent, useEvents } from "../context/events";
 import { useLayout, type ReviewMode } from "../context/layout";
 import { useSync } from "../context/sync";
+import { useResponsive } from "../context/responsive";
 
 import { FileTree } from "./file-tree";
 import { FileViewer } from "./file-viewer";
@@ -60,6 +61,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
   const events = useEvents();
   const layout = useLayout();
   const sync = useSync();
+  const { isMobile } = useResponsive();
 
   const [diffs, setDiffs] = createSignal<ReviewDiff[]>([]);
   const [selected, setSelected] = createSignal<string | null>(null);
@@ -363,7 +365,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
                   e.stopPropagation();
                   layout.tabs.close(fileTab.path);
                 }}
-                class="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 opacity-50 group-hover:opacity-100"
+                class="p-0.5 mobile:p-1.5 rounded hover:bg-black/10 dark:hover:bg-white/10 opacity-50 group-hover:opacity-100 mobile:opacity-100"
               >
                 <X class="w-3 h-3" />
               </button>
@@ -402,10 +404,10 @@ export function ReviewPanel(props: ReviewPanelProps) {
                 type="button"
                 aria-label="Close review panel"
                 onClick={() => layout.review.close()}
-                class="p-1 rounded hover:bg-black/5 dark:hover:bg-white/5"
+                class="p-1 mobile:p-2 rounded hover:bg-black/5 dark:hover:bg-white/5"
                 style={{ color: "var(--icon-weak)" }}
               >
-                <ChevronRight class="w-4 h-4" />
+                {isMobile() ? <X class="w-4 h-4" /> : <ChevronRight class="w-4 h-4" />}
               </button>
             </div>
 
@@ -437,7 +439,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
                         onClick={() => layout.review.setMode(item.value)}
                         aria-pressed={mode() === item.value}
                         aria-label={`Switch to ${item.label.toLowerCase()} diff mode`}
-                        class="flex-1 px-2 py-1 text-xs rounded transition-colors"
+                        class="flex-1 px-2 py-1 mobile:py-2 text-xs rounded transition-colors"
                         style={{
                           background:
                             mode() === item.value
@@ -609,10 +611,11 @@ export function ReviewPanel(props: ReviewPanelProps) {
           >
             <button
               onClick={() => layout.review.close()}
-              class="p-1 rounded hover:bg-black/5 dark:hover:bg-white/5"
+              class="p-1 mobile:p-2 rounded hover:bg-black/5 dark:hover:bg-white/5"
               style={{ color: "var(--icon-weak)" }}
+              aria-label="Close review panel"
             >
-              <ChevronRight class="w-4 h-4" />
+              {isMobile() ? <X class="w-4 h-4" /> : <ChevronRight class="w-4 h-4" />}
             </button>
           </div>
           <FileViewer path={activeTab()!} />

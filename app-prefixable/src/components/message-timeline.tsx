@@ -318,7 +318,7 @@ export function MessageTimeline(props: {
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      class="flex-1 min-h-0 overflow-y-auto p-6"
+      class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6"
       style={{ background: "var(--background-stronger)" }}
     >
       {/* Loading history indicator */}
@@ -339,7 +339,7 @@ export function MessageTimeline(props: {
             <button
               onClick={() => void loadMore()}
               disabled={props.historyLoading}
-              class="flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors"
+              class="flex items-center gap-2 px-4 py-2 mobile:min-h-11 text-sm rounded-lg transition-colors"
               style={{
                 background: "var(--surface-inset)",
                 color: "var(--text-weak)",
@@ -490,7 +490,7 @@ export function FlatMessageList(props: { messages: DisplayMessage[]; processing:
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      class="flex-1 min-h-0 overflow-y-auto p-6 space-y-4"
+      class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 space-y-4"
       style={{ background: "var(--background-stronger)" }}
     >
       <Show when={props.loadingHistory}>

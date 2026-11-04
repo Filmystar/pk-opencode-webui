@@ -12,21 +12,21 @@ export function FollowupDock(props: {
 }) {
   return (
     <Show when={props.items.length > 0}>
-      <div class="px-4 pt-3" style={{ background: "var(--background-base)" }}>
+      <div class="px-2 sm:px-4 pt-3" style={{ background: "var(--background-base)" }}>
         <div class="rounded-lg overflow-hidden" style={{ border: "1px solid var(--border-base)", background: "var(--surface-inset)" }}>
           <div class="px-3 py-2 text-xs font-medium flex items-center gap-2" style={{ color: "var(--text-base)", "border-bottom": "1px solid var(--border-base)" }}>
             <span class="flex-1">{props.items.length} queued follow-up{props.items.length === 1 ? "" : "s"}</span>
-            <Show when={props.paused}><button onClick={props.onResume} style={{ color: "var(--text-interactive-base)" }}>Resume</button></Show>
+            <Show when={props.paused}><button onClick={props.onResume} class="mobile:min-h-11 px-2 rounded" style={{ color: "var(--text-interactive-base)" }}>Resume</button></Show>
           </div>
           <For each={props.items}>
             {(item, index) => (
-              <div class="px-3 py-2 flex items-center gap-2 text-xs" style={{ "border-top": index() ? "1px solid var(--border-base)" : "none" }}>
-                <span class="min-w-0 flex-1 truncate" style={{ color: item.failed ? "var(--text-critical-base)" : "var(--text-base)" }}>
+              <div class="px-3 py-2 flex flex-wrap items-center gap-2 text-xs" style={{ "border-top": index() ? "1px solid var(--border-base)" : "none" }}>
+                <span class="min-w-0 flex-1 truncate mobile:w-full mobile:flex-none" style={{ color: item.failed ? "var(--text-critical-base)" : "var(--text-base)" }}>
                   {item.failed ? "Failed: " : ""}{item.text}
                 </span>
-                <Show when={item.failed}><button disabled={props.sending} onClick={() => props.onRetry(item.id)} style={{ color: "var(--text-interactive-base)" }}>Retry</button></Show>
-                <button disabled={props.sending} onClick={() => props.onEdit(item.id)} style={{ color: "var(--text-weak)" }}>Edit</button>
-                <button disabled={props.sending} onClick={() => props.onDelete(item.id)} style={{ color: "var(--text-critical-base)" }}>Delete</button>
+                <Show when={item.failed}><button disabled={props.sending} onClick={() => props.onRetry(item.id)} class="px-2 py-1.5 rounded min-h-8 mobile:min-h-11" style={{ color: "var(--text-interactive-base)" }}>Retry</button></Show>
+                <button disabled={props.sending} onClick={() => props.onEdit(item.id)} class="px-2 py-1.5 rounded min-h-8 mobile:min-h-11" style={{ color: "var(--text-weak)" }}>Edit</button>
+                <button disabled={props.sending} onClick={() => props.onDelete(item.id)} class="px-2 py-1.5 rounded min-h-8 mobile:min-h-11" style={{ color: "var(--text-critical-base)" }}>Delete</button>
               </div>
             )}
           </For>

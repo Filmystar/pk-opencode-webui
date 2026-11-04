@@ -16,6 +16,7 @@ import { base64Decode } from "./utils/path"
 import { legacyStorageValue, workspaceStorageKey } from "./utils/storage"
 import { BrowserNotificationsProvider } from "./context/browser-notifications"
 import { ServerEventsProvider } from "./context/server-events"
+import { ResponsiveProvider } from "./context/responsive"
 
 function validSessionId(value: string) {
   return !!value && !value.includes("..") && !/[/\\]/.test(value)
@@ -117,21 +118,23 @@ function AppRoutes() {
 function AppProviders() {
   return (
     <BasePathProvider>
-      <ServerEventsProvider>
-        <BrowserNotificationsProvider>
-          <ThemeProvider>
-            <BrandingProvider>
-              <ProjectsProvider>
-                <ProjectActivityProvider>
-                  <CommandProvider>
-                    <AppRoutes />
-                  </CommandProvider>
-                </ProjectActivityProvider>
-              </ProjectsProvider>
-            </BrandingProvider>
-          </ThemeProvider>
-        </BrowserNotificationsProvider>
-      </ServerEventsProvider>
+      <ResponsiveProvider>
+        <ServerEventsProvider>
+          <BrowserNotificationsProvider>
+            <ThemeProvider>
+              <BrandingProvider>
+                <ProjectsProvider>
+                  <ProjectActivityProvider>
+                    <CommandProvider>
+                      <AppRoutes />
+                    </CommandProvider>
+                  </ProjectActivityProvider>
+                </ProjectsProvider>
+              </BrandingProvider>
+            </ThemeProvider>
+          </BrowserNotificationsProvider>
+        </ServerEventsProvider>
+      </ResponsiveProvider>
     </BasePathProvider>
   )
 }

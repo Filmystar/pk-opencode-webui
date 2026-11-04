@@ -125,7 +125,7 @@ export function PermissionPrompt(props: Props) {
         <Show when={!props.autoAcceptEnabled}>
           <button
             onClick={() => props.onAutoAccept()}
-            class="text-xs px-2 py-1 rounded transition-colors flex items-center gap-1"
+            class="text-xs px-2 py-1 mobile:min-h-10 rounded transition-colors flex items-center gap-1"
             style={{ color: "var(--text-weak)" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -187,7 +187,7 @@ export function PermissionPrompt(props: Props) {
           const Icon = getPermissionIcon(perm().permission)
           const fromChild = () => !!props.currentSessionID && perm().sessionID !== props.currentSessionID
           return (
-            <div class="p-4">
+            <div class="p-3 sm:p-4">
               <div class="flex items-start gap-3 mb-4">
                 <div
                   class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
@@ -215,14 +215,15 @@ export function PermissionPrompt(props: Props) {
               </div>
 
               {/* Action buttons - right-aligned, consistent sizing */}
-              <div class="flex gap-2 justify-end">
-                <Button onClick={() => props.onRespond(perm().id, "reject")} variant="ghost" size="small">
+              <div class="flex gap-2 justify-end mobile:flex-col">
+                <Button class="mobile:w-full mobile:min-h-11" onClick={() => props.onRespond(perm().id, "reject")} variant="ghost" size="small">
                   <div class="flex items-center justify-center gap-1.5">
                     <X class="w-3.5 h-3.5" />
                     <span>Deny</span>
                   </div>
                 </Button>
                 <Button
+                  class="mobile:w-full mobile:min-h-11"
                   onClick={() => props.onRespond(perm().id, "always")}
                   variant="secondary"
                   size="small"
@@ -233,7 +234,7 @@ export function PermissionPrompt(props: Props) {
                     <span>Always</span>
                   </div>
                 </Button>
-                <Button onClick={() => props.onRespond(perm().id, "once")} variant="primary" size="small">
+                <Button class="mobile:w-full mobile:min-h-11" onClick={() => props.onRespond(perm().id, "once")} variant="primary" size="small">
                   <div class="flex items-center justify-center gap-1.5">
                     <Check class="w-3.5 h-3.5" />
                     <span>Approve</span>
@@ -247,7 +248,7 @@ export function PermissionPrompt(props: Props) {
 
       {/* Footer with keyboard hints */}
       <div
-        class="px-4 py-2 flex gap-4 text-xs"
+        class="px-4 py-2 flex gap-4 text-xs mobile:hidden"
         style={{
           background: "var(--surface-inset)",
           "border-top": "1px solid var(--border-base)",

@@ -421,17 +421,17 @@ export function SessionInfo(props: SessionInfoProps) {
   const fmt = (n: number) => n.toLocaleString()
 
   return (
-    <div class="flex items-center px-4 py-1.5 text-xs" style={{ color: "var(--text-weak)" }}>
+    <div class="flex items-center px-2 sm:px-4 py-1.5 text-xs" style={{ color: "var(--text-weak)" }}>
       {/* Left group - info text, truncatable */}
-      <div class="flex flex-1 items-center gap-3 min-w-0 overflow-hidden whitespace-nowrap [&_button:focus-visible]:outline-offset-[-2px] [&_a:focus-visible]:outline-offset-[-2px]">
+      <div class="flex flex-1 items-center gap-3 mobile:gap-2 min-w-0 overflow-hidden whitespace-nowrap [&_button:focus-visible]:outline-offset-[-2px] [&_a:focus-visible]:outline-offset-[-2px]">
         {/* Agent */}
         <Show when={providers.selectedAgent}>
           <button
             type="button"
-            class="flex items-center gap-1 shrink-0 hover:opacity-80 cursor-pointer"
+            class="flex items-center gap-1 shrink-0 mobile:min-h-11 hover:opacity-80 cursor-pointer"
             onClick={() => props.onAgentClick()}
           >
-            <span class="opacity-60">Agent:</span>
+            <span class="opacity-60 mobile:hidden">Agent:</span>
             <span class="capitalize" style={{ color: "var(--text-base)" }}>
               {providers.selectedAgent}
             </span>
@@ -443,7 +443,7 @@ export function SessionInfo(props: SessionInfoProps) {
           <button
             ref={modelTriggerRef}
             type="button"
-            class="flex items-center gap-1 min-w-0 hover:opacity-80 cursor-pointer"
+            class="flex items-center gap-1 min-w-0 mobile:min-h-11 hover:opacity-80 cursor-pointer"
             onClick={() => {
               clearModelPopoverTimer()
               setShowModelPopover(false)
@@ -455,7 +455,7 @@ export function SessionInfo(props: SessionInfoProps) {
             onBlur={scheduleModelPopoverHide}
             aria-describedby={hasModelPopover() ? "model-info-popover" : undefined}
           >
-            <span class="opacity-60 shrink-0">Model:</span>
+            <span class="opacity-60 shrink-0 mobile:hidden">Model:</span>
             <span class="truncate" style={{ color: "var(--text-base)" }}>{modelLabel()}</span>
           </button>
 
@@ -592,20 +592,28 @@ export function SessionInfo(props: SessionInfoProps) {
         {/* Token Usage */}
         <Show when={stats()}>
           {(s) => (
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 mobile:gap-1">
               <button
                 ref={triggerRef}
                 type="button"
-                class="flex items-center gap-3 hover:opacity-80 cursor-pointer"
+                class="flex items-center gap-3 mobile:gap-1 mobile:min-h-11 hover:opacity-80 cursor-pointer"
                 onClick={togglePopover}
                 aria-haspopup="true"
                 aria-expanded={showTokenPopover()}
+                aria-label={`Token usage: ${s().tokens}${s().usage !== null ? `, ${s().usage}% of context` : ""}`}
               >
-                <span class="flex items-center gap-1.5 shrink-0">
+                <span class="flex items-center gap-1.5 mobile:gap-1 shrink-0">
                   <Zap class="w-3 h-3" />
-                  <span style={{ color: "var(--text-base)" }}>{s().tokens}</span>
-                  <span class="opacity-60">tokens</span>
-                  <Show when={s().usage !== null}>
+                  <span class="mobile:hidden" style={{ color: "var(--text-base)" }}>{s().tokens}</span>
+                  <span class="opacity-60 mobile:hidden">tokens</span>
+                  <Show
+                    when={s().usage !== null}
+                    fallback={
+                      <span class="hidden mobile:inline" style={{ color: "var(--text-base)" }}>
+                        {s().tokens}
+                      </span>
+                    }
+                  >
                     <span
                       class="px-1 py-0.5 rounded text-[10px] font-medium"
                       style={{
@@ -617,7 +625,7 @@ export function SessionInfo(props: SessionInfoProps) {
                     </span>
                   </Show>
                 </span>
-                <span class="flex items-center gap-1.5 shrink-0">
+                <span class="flex items-center gap-1.5 shrink-0 mobile:hidden">
                   <span class="opacity-60">Cost:</span>
                   <span style={{ color: "var(--text-base)" }}>{s().cost}</span>
                 </span>
@@ -726,12 +734,12 @@ export function SessionInfo(props: SessionInfoProps) {
       </div>
 
       {/* Right group - action controls, always visible */}
-      <div class="ml-3 flex items-center shrink-0">
+      <div class="ml-2 sm:ml-3 flex items-center shrink-0">
         <Show
           when={props.processing()}
           fallback={
             <Show when={props.input().trim() && !props.loading()}>
-              <span class="flex items-center gap-1 opacity-50" title="Press Enter to send">
+              <span class="flex items-center gap-1 opacity-50 mobile:hidden" title="Press Enter to send">
                 <span class="font-mono text-[10px] px-1 py-0.5 rounded" style={{ background: "var(--surface-inset)" }}>
                   Enter
                 </span>
@@ -743,7 +751,7 @@ export function SessionInfo(props: SessionInfoProps) {
           <button
             type="button"
             onClick={props.onAbort}
-            class="flex items-center gap-1.5 px-2 py-1 rounded transition-colors"
+            class="flex items-center gap-1.5 px-2 py-1 mobile:min-h-11 rounded transition-colors"
             style={{
               color: "var(--text-critical-base)",
               border: "1px solid var(--border-critical-base)",

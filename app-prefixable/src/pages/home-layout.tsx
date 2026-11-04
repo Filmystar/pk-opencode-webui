@@ -13,6 +13,7 @@ import { useProjects } from "../context/projects"
 import { useProjectActivity } from "../context/project-activity"
 import { CommandPalette } from "../components/command-palette"
 import { useCommand } from "../context/command"
+import { useResponsive } from "../context/responsive"
 
 /**
  * Layout for the home screen (no active project).
@@ -33,6 +34,7 @@ function HomeContent(props: ParentProps) {
   const projects = useProjects()
   const activity = useProjectActivity()
   const command = useCommand()
+  const { isMobile } = useResponsive()
   const [projectDialogOpen, setProjectDialogOpen] = createSignal(false)
 
   // Terminal state
@@ -136,7 +138,7 @@ function HomeContent(props: ParentProps) {
   }
 
   return (
-    <div class="flex h-screen" style={{ background: "var(--background-stronger)" }}>
+    <div class="flex app-shell pt-safe mobile-pb-safe" style={{ background: "var(--background-stronger)" }}>
       <CommandPalette />
       {/* Project Dialog */}
               <ProjectDialog
@@ -175,8 +177,10 @@ function HomeContent(props: ParentProps) {
                             e.stopPropagation()
                             projects.remove(project.worktree)
                           }}
-                          class="absolute -top-1 -right-1 w-4 h-4 rounded-full hidden group-hover:flex items-center justify-center"
+                          class="absolute -top-1 -right-1 w-5 h-5 mobile:w-6 mobile:h-6 rounded-full items-center justify-center"
+                          classList={{ "hidden group-hover:flex": !isMobile(), flex: isMobile() }}
                           style={{ background: "var(--surface-strong)", color: "var(--text-base)" }}
+                          aria-label={`Remove project ${project.name || getFilename(project.worktree)}`}
                         >
                           <X class="w-3 h-3" />
                         </button>
@@ -233,11 +237,18 @@ function HomeContent(props: ParentProps) {
                 </main>
 
                 {/* Terminal Panel */}
+                <Show when={isMobile() && terminalOpen()}>
+                  <div
+                    class="fixed inset-0 z-[85] bg-black/40"
+                    onClick={toggleTerminal}
+                    aria-hidden="true"
+                  />
+                </Show>
                 <Show when={terminalOpen()}>
                   <div
-                    class="flex flex-col relative"
+                    class="flex flex-col relative mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[86] mobile:rounded-t-xl mobile:shadow-2xl mobile-pb-safe"
                     style={{
-                      height: `${terminalHeight()}px`,
+                      height: isMobile() ? "min(60dvh, 420px)" : `${terminalHeight()}px`,
                       overflow: "hidden",
                       "border-top": "1px solid var(--border-base)",
                       background: "var(--background-base)",
@@ -245,7 +256,7 @@ function HomeContent(props: ParentProps) {
                   >
                     {/* Resize handle */}
                     <div
-                      class="absolute top-0 left-0 right-0 h-1 cursor-ns-resize z-10 group"
+                      class="absolute top-0 left-0 right-0 h-1 cursor-ns-resize z-10 group mobile:hidden"
                       style={{ background: "transparent" }}
                       onMouseDown={(e) => {
                         e.preventDefault()
@@ -285,11 +296,12 @@ function HomeContent(props: ParentProps) {
                       </div>
                       <button
                         onClick={toggleTerminal}
-                        class="p-1 rounded transition-colors"
+                        class="p-1 mobile:p-2 rounded transition-colors"
                         style={{ color: "var(--icon-weak)" }}
                         title="Close Terminal"
+                        aria-label="Close terminal"
                       >
-                        <ChevronDown class="w-4 h-4" />
+                        {isMobile() ? <X class="w-4 h-4" /> : <ChevronDown class="w-4 h-4" />}
                       </button>
                     </div>
 

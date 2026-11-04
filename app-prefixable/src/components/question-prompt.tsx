@@ -238,7 +238,7 @@ export function QuestionPrompt(props: Props) {
         </div>
         <button
           onClick={props.onReject}
-          class="text-xs px-2 py-1 rounded transition-colors"
+          class="text-xs px-2 py-1 mobile:min-h-10 rounded transition-colors"
           style={{ color: "var(--text-weak)" }}
           onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
           onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -260,7 +260,7 @@ export function QuestionPrompt(props: Props) {
                     setTab(index())
                     setSelected(0)
                   }}
-                  class="px-3 py-1.5 text-sm rounded-md transition-colors shrink-0"
+                  class="px-3 py-1.5 mobile:py-2 text-sm rounded-md transition-colors shrink-0"
                   style={{
                     background: isActive() ? "var(--interactive-base)" : "var(--surface-inset)",
                     color: isActive() ? "white" : isAnswered() ? "var(--text-strong)" : "var(--text-weak)",
@@ -276,7 +276,7 @@ export function QuestionPrompt(props: Props) {
               setTab(questions().length)
               setSelected(0)
             }}
-            class="px-3 py-1.5 text-sm rounded-md transition-colors shrink-0"
+            class="px-3 py-1.5 mobile:py-2 text-sm rounded-md transition-colors shrink-0"
             style={{
               background: confirm() ? "var(--interactive-base)" : "var(--surface-inset)",
               color: confirm() ? "white" : "var(--text-weak)",
@@ -313,7 +313,7 @@ export function QuestionPrompt(props: Props) {
                       selectOption()
                     }}
                     onMouseEnter={() => setSelected(i())}
-                    class="w-full text-left px-3 py-2 rounded-md transition-colors"
+                    class="w-full text-left px-3 py-2 mobile:py-3 rounded-md transition-colors"
                     style={{
                       background: active() ? "var(--surface-inset)" : "transparent",
                       border: `1px solid ${active() ? "var(--interactive-base)" : "var(--border-base)"}`,
@@ -423,7 +423,7 @@ export function QuestionPrompt(props: Props) {
                         color: "var(--text-base)",
                       }}
                     />
-                    <Button onClick={handleCustomSubmit} size="small">
+                    <Button onClick={handleCustomSubmit} size="small" class="mobile:min-h-11">
                       OK
                     </Button>
                   </div>
@@ -477,7 +477,7 @@ export function QuestionPrompt(props: Props) {
 
       {/* Footer with keyboard hints */}
       <div
-        class="px-4 py-2 flex gap-4 text-xs"
+        class="px-4 py-2 flex gap-4 text-xs mobile:hidden"
         style={{
           background: "var(--surface-inset)",
           "border-top": "1px solid var(--border-base)",

@@ -104,7 +104,7 @@ export function MCPDialog(props: Props) {
       onClick={backdrop.onClick}
     >
       <div
-        class="w-full max-w-md rounded-lg shadow-xl overflow-hidden"
+        class="w-full max-w-md mx-4 max-h-[85dvh] rounded-lg shadow-xl overflow-hidden"
         style={{
           background: "var(--background-base)",
           border: "1px solid var(--border-base)",
@@ -125,7 +125,7 @@ export function MCPDialog(props: Props) {
           </div>
           <button
             onClick={props.onClose}
-            class="p-1 rounded transition-colors"
+            class="p-1 mobile:p-2 rounded transition-colors"
             style={{ color: "var(--icon-weak)" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

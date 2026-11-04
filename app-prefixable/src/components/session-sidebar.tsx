@@ -3,8 +3,10 @@ import { useSDK } from "../context/sdk"
 import { useEvents } from "../context/events"
 import { useProviders } from "../context/providers"
 import { useSync } from "../context/sync"
+import { useLayout } from "../context/layout"
+import { useResponsive } from "../context/responsive"
 import { getContextTokens } from "../utils/tokens"
-import { GitBranch, Check, Circle, Loader2, Zap } from "lucide-solid"
+import { GitBranch, Check, Circle, Loader2, Zap, X } from "lucide-solid"
 
 interface Todo {
   id: string
@@ -22,6 +24,8 @@ export function SessionSidebar(props: SessionSidebarProps) {
   const events = useEvents()
   const providers = useProviders()
   const sync = useSync()
+  const layout = useLayout()
+  const { isMobile } = useResponsive()
 
   const [todos, setTodos] = createSignal<Todo[]>([])
   const [branch, setBranch] = createSignal<string | null>(null)
@@ -143,10 +147,21 @@ export function SessionSidebar(props: SessionSidebarProps) {
   return (
     <div class="h-full flex flex-col overflow-hidden" style={{ background: "var(--background-base)" }}>
       {/* Header */}
-      <div class="flex items-center px-3 py-2" style={{ "border-bottom": "1px solid var(--border-base)" }}>
+      <div class="flex items-center justify-between px-3 py-2" style={{ "border-bottom": "1px solid var(--border-base)" }}>
         <span class="text-xs font-medium uppercase" style={{ color: "var(--text-weak)" }}>
           Info
         </span>
+        <Show when={isMobile()}>
+          <button
+            type="button"
+            onClick={() => layout.info.close()}
+            class="p-2 -mr-1 rounded transition-colors"
+            style={{ color: "var(--icon-weak)" }}
+            aria-label="Close session info"
+          >
+            <X class="w-4 h-4" />
+          </button>
+        </Show>
       </div>
 
       {/* Git Branch */}

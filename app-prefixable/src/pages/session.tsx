@@ -20,6 +20,7 @@ import { useLayout } from "../context/layout";
 import { useTerminal } from "../context/terminal";
 import { useConfig } from "../context/config";
 import { useCommand } from "../context/command";
+import { useResponsive } from "../context/responsive";
 import { MessageTimeline } from "../components/message-timeline";
 import { MCPDialog } from "../components/mcp-dialog";
 import { MCPAddDialog } from "../components/mcp-add-dialog";
@@ -35,7 +36,7 @@ import { ResizeHandle } from "../components/resize-handle";
 import { base64Encode, base64Decode } from "../utils/path";
 import type { Part, TextPart } from "../sdk/client";
 import type { DisplayMessage } from "../types/message";
-import { Paperclip, Upload } from "lucide-solid";
+import { FileText, Image as ImageIcon, Paperclip, Plus, Send } from "lucide-solid";
 import { ContextItems, type FileContext } from "../components/context-items";
 import { FilePickerDialog } from "../components/file-picker-dialog";
 import {
@@ -121,6 +122,7 @@ export function Session() {
   const appConfig = useConfig();
   const command = useCommand();
   const savedPrompts = useSavedPrompts();
+  const { isMobile } = useResponsive();
 
   const [sessionId, setSessionId] = createSignal(params.id);
 
@@ -411,6 +413,7 @@ export function Session() {
       });
   });
   const [showSlashPopover, setShowSlashPopover] = createSignal(false);
+  const [showAttachMenu, setShowAttachMenu] = createSignal(false);
   const [slashQuery, setSlashQuery] = createSignal("");
   const [slashIndex, setSlashIndex] = createSignal(0);
   const [showMCPDialog, setShowMCPDialog] = createSignal(false);
@@ -680,6 +683,9 @@ export function Session() {
   });
   let inputRef: HTMLTextAreaElement | undefined;
   let slashPopoverRef: HTMLDivElement | undefined;
+  let attachMenuRef: HTMLDivElement | undefined;
+  let attachButtonRef: HTMLButtonElement | undefined;
+  let imageInputRef: HTMLInputElement | undefined;
   let fileInputRef: HTMLInputElement | undefined;
 
   // Get session from sync context - reactive, automatically updated via SSE
@@ -1015,6 +1021,13 @@ export function Session() {
   // Close slash popover on click outside
   function handleClickOutside(e: MouseEvent) {
     const target = e.target as Node;
+    if (
+      showAttachMenu() &&
+      !attachMenuRef?.contains(target) &&
+      !attachButtonRef?.contains(target)
+    ) {
+      setShowAttachMenu(false);
+    }
     if (inputRef?.contains(target)) return;
     if (slashPopoverRef && !slashPopoverRef.contains(target)) {
       setShowSlashPopover(false);
@@ -1351,6 +1364,16 @@ export function Session() {
       addUpload(file);
     }
     target.value = ""; // Reset to allow re-selecting same file
+  }
+
+  function choosePhoto() {
+    setShowAttachMenu(false);
+    imageInputRef?.click();
+  }
+
+  function chooseFile() {
+    setShowAttachMenu(false);
+    fileInputRef?.click();
   }
 
   // Handle paste events (Ctrl+V) to extract files from clipboard
@@ -1809,7 +1832,7 @@ export function Session() {
           <Show when={pendingQuestion()} keyed>
             {(q) => (
               <div
-                class="px-6 pb-4 shrink-0 min-h-0 overflow-y-auto"
+                class="px-3 sm:px-6 pb-4 shrink-0 min-h-0 overflow-y-auto"
                 style={{ background: "var(--background-stronger)" }}
               >
                 <QuestionPrompt
@@ -1826,7 +1849,7 @@ export function Session() {
               Uses session tree walk so child/grandchild permissions are surfaced here. */}
           <Show when={pendingPermissions().length > 0}>
             <div
-              class="px-6 pb-4"
+              class="px-3 sm:px-6 pb-4"
               style={{ background: "var(--background-stronger)" }}
             >
               <Show when={pendingPermissions().some((p) => p.sessionID !== sessionId())}>
@@ -1861,10 +1884,11 @@ export function Session() {
         {/* Input */}
         <div
           data-panel="chat"
-          class="p-4"
+          class="p-2 sm:p-4"
           style={{
             background: "var(--background-base)",
             "border-top": "1px solid var(--border-base)",
+            "padding-bottom": isMobile() ? "max(0.5rem, var(--safe-area-bottom))" : undefined,
           }}
         >
           <div class="relative w-full">
@@ -1874,7 +1898,7 @@ export function Session() {
             >
               <div
                 ref={slashPopoverRef}
-                class="absolute bottom-full left-0 mb-2 w-80 max-h-96 rounded-lg shadow-lg z-20 flex flex-col"
+                class="absolute bottom-full left-0 mb-2 w-[min(20rem,calc(100vw-2rem))] max-h-96 mobile:max-h-[40dvh] rounded-lg shadow-lg z-20 flex flex-col"
                 style={{
                   background: "var(--background-base)",
                   border: "1px solid var(--border-base)",
@@ -2017,7 +2041,15 @@ export function Session() {
                   onRemove={removeUpload}
                 />
 
-                {/* Hidden file input for device uploads */}
+                {/* Hidden inputs for device uploads */}
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  class="hidden"
+                  onChange={handleFileInputChange}
+                />
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -2087,16 +2119,19 @@ export function Session() {
                       }
                       return;
                     }
-                    // Enter to submit (without shift), Shift+Enter for newline
+                    // Desktop: Enter submits, Shift+Enter adds a newline.
+                    // Mobile: Enter adds a newline; the Send button submits.
                     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+                      if (isMobile()) return;
                       e.preventDefault();
                       const form = e.currentTarget.closest("form");
                       if (form) form.requestSubmit();
                     }
                   }}
-                  placeholder={inputBlocked() ? "Respond to the prompt above to continue..." : "Type a message... (Tab to switch agent, / for commands)"}
+                  placeholder={inputBlocked() ? "Respond to the prompt above to continue..." : isMobile() ? "Message OpenCode..." : "Type a message... (Tab to switch agent, / for commands)"}
+                  enterkeyhint={isMobile() ? "enter" : undefined}
                   rows={1}
-                  class="w-full px-4 pt-3 pb-2 focus:outline-none resize-none bg-transparent"
+                  class="w-full px-3 sm:px-4 pt-3 pb-2 focus:outline-none resize-none bg-transparent"
                   style={{
                     color: "var(--text-base)",
                     "min-height": "48px",
@@ -2108,12 +2143,13 @@ export function Session() {
                 {/* Bottom bar: attach buttons + session info */}
                 <div class="flex items-center px-2 py-1">
                   {/* Attach buttons */}
-                  <div class="flex items-center gap-1 shrink-0">
-                    {/* Upload from device button */}
+                  <div class="relative flex items-center gap-1 shrink-0">
+                    {/* Add attachment button */}
                     <button
+                      ref={attachButtonRef}
                       type="button"
-                      onClick={() => fileInputRef?.click()}
-                      class="p-1.5 rounded transition-colors"
+                      onClick={() => setShowAttachMenu((open) => !open)}
+                      class="flex items-center justify-center p-1.5 mobile:w-11 mobile:h-11 rounded transition-colors"
                       style={{ color: "var(--text-weak)" }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background =
@@ -2124,16 +2160,88 @@ export function Session() {
                         e.currentTarget.style.background = "transparent";
                         e.currentTarget.style.color = "var(--text-weak)";
                       }}
-                      title="Upload image or PDF"
-                      aria-label="Upload image or PDF"
+                      title="Add attachment"
+                      aria-label="Add attachment"
+                      aria-haspopup="menu"
+                      aria-expanded={showAttachMenu()}
                     >
-                      <Upload class="w-4 h-4" />
+                      <Plus
+                        class={`w-4 h-4 transition-transform ${showAttachMenu() ? "rotate-45" : ""}`}
+                      />
                     </button>
+
+                    <Show when={showAttachMenu()}>
+                      <div
+                        ref={attachMenuRef}
+                        class="absolute bottom-full left-0 mb-2 w-52 overflow-hidden rounded-lg shadow-lg"
+                        style={{
+                          background: "var(--background-base)",
+                          border: "1px solid var(--border-base)",
+                          "z-index": "30",
+                        }}
+                        role="menu"
+                        aria-label="Add attachment"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={choosePhoto}
+                          class="flex w-full items-start gap-2.5 px-3 py-2.5 mobile:min-h-11 text-left transition-colors"
+                          style={{ color: "var(--text-weak)" }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = "var(--surface-inset)";
+                            e.currentTarget.style.color = "var(--text-strong)";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                            e.currentTarget.style.color = "var(--text-weak)";
+                          }}
+                        >
+                          <ImageIcon class="w-4 h-4 mt-0.5 shrink-0" />
+                          <span class="min-w-0">
+                            <span class="block text-sm" style={{ color: "var(--text-base)" }}>
+                              Photo
+                            </span>
+                            <span class="block text-[11px] opacity-70">
+                              Choose from gallery
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={chooseFile}
+                          class="flex w-full items-start gap-2.5 px-3 py-2.5 mobile:min-h-11 text-left transition-colors"
+                          style={{
+                            color: "var(--text-weak)",
+                            "border-top": "1px solid var(--border-base)",
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = "var(--surface-inset)";
+                            e.currentTarget.style.color = "var(--text-strong)";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                            e.currentTarget.style.color = "var(--text-weak)";
+                          }}
+                        >
+                          <FileText class="w-4 h-4 mt-0.5 shrink-0" />
+                          <span class="min-w-0">
+                            <span class="block text-sm" style={{ color: "var(--text-base)" }}>
+                              File
+                            </span>
+                            <span class="block text-[11px] opacity-70">
+                              PDFs and images
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </Show>
                     {/* Attach file from project button */}
                     <button
                       type="button"
                       onClick={() => setShowFilePicker(true)}
-                      class="p-1.5 rounded transition-colors"
+                      class="flex items-center justify-center p-1.5 mobile:w-11 mobile:h-11 rounded transition-colors"
                       style={{ color: "var(--text-weak)" }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background =
@@ -2163,6 +2271,18 @@ export function Session() {
                       onModelClick={() => setShowModelPicker(true)}
                     />
                   </div>
+
+                  <Show when={isMobile()}>
+                    <button
+                      type="submit"
+                      disabled={(!input().trim() && fileContext().length === 0 && imageAttachments().length === 0) || inputBlocked()}
+                      class="flex items-center justify-center w-11 h-11 ml-1 rounded-lg shrink-0 transition-opacity disabled:opacity-40"
+                      style={{ background: "var(--interactive-base)", color: "white" }}
+                      aria-label="Send message"
+                    >
+                      <Send class="w-5 h-5" />
+                    </button>
+                  </Show>
                 </div>
               </div>
             </form>
@@ -2391,8 +2511,20 @@ export function Session() {
             <ChatView />
           </div>
 
+          {/* Review Panel - full-screen overlay on mobile */}
+          <Show when={isMobile() && layout.review.opened()}>
+            <div
+              class="fixed inset-0 z-[85] flex flex-col pt-safe pb-safe"
+              style={{ background: "var(--background-base)" }}
+            >
+              <div class="flex-1 min-h-0 overflow-hidden">
+                <ReviewPanel sessionId={sessionId()!} />
+              </div>
+            </div>
+          </Show>
+
           {/* Review Panel - collapsible with resize handle */}
-          <Show when={layout.review.opened()}>
+          <Show when={!isMobile() && layout.review.opened()}>
             <aside class="flex shrink-0" aria-label="Review panel">
               <ResizeHandle
                 direction="horizontal"
@@ -2416,8 +2548,20 @@ export function Session() {
             </aside>
           </Show>
 
+          {/* Info Panel - full-screen overlay on mobile */}
+          <Show when={isMobile() && layout.info.opened()}>
+            <div
+              class="fixed inset-0 z-[85] flex flex-col pt-safe pb-safe"
+              style={{ background: "var(--background-base)" }}
+            >
+              <div class="flex-1 min-h-0 overflow-hidden">
+                <SessionSidebar sessionId={sessionId()} />
+              </div>
+            </div>
+          </Show>
+
           {/* Info Panel (Session Sidebar) - collapsible with resize handle */}
-          <Show when={layout.info.opened()}>
+          <Show when={!isMobile() && layout.info.opened()}>
             <aside class="flex shrink-0" aria-label="Session info">
               <ResizeHandle
                 direction="horizontal"

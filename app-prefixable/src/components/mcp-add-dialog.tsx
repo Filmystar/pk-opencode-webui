@@ -133,7 +133,7 @@ export function MCPAddDialog(props: Props) {
       style={{ background: "rgba(0,0,0,0.5)" }}
     >
       <div
-        class="w-full max-w-lg max-h-[90vh] rounded-lg shadow-xl overflow-hidden flex flex-col"
+        class="w-full max-w-lg mx-4 max-h-[90dvh] rounded-lg shadow-xl overflow-hidden flex flex-col"
         style={{
           background: "var(--background-base)",
           border: "1px solid var(--border-base)",
@@ -146,7 +146,7 @@ export function MCPAddDialog(props: Props) {
         >
           <button
             onClick={props.onBack}
-            class="p-1 rounded transition-colors"
+            class="p-1 mobile:p-2 rounded transition-colors"
             style={{ color: "var(--icon-weak)" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -160,7 +160,7 @@ export function MCPAddDialog(props: Props) {
           </div>
           <button
             onClick={props.onClose}
-            class="p-1 rounded transition-colors"
+            class="p-1 mobile:p-2 rounded transition-colors"
             style={{ color: "var(--icon-weak)" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-inset)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
