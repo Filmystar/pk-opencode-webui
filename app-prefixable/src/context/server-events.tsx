@@ -146,11 +146,39 @@ export function ServerEventsProvider(props: ParentProps) {
       if (controller?.signal === signal) controller = undefined
     }
     delay = nextSSEReconnectDelay(connected.at, Date.now(), delay)
-    if (disposed || reconnect) return
+    if (signal.aborted || disposed || reconnect) return
     reconnect = setTimeout(() => {
       reconnect = undefined
       void connect()
     }, delay)
+  }
+
+  function restart() {
+    if (disposed) return
+    if (reconnect) {
+      clearTimeout(reconnect)
+      reconnect = undefined
+    }
+    const current = controller
+    controller = undefined
+    current?.abort()
+    void connect()
+  }
+
+  let hiddenAt: number | undefined
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === "hidden") {
+      hiddenAt = Date.now()
+      return
+    }
+    if (hiddenAt === undefined) return
+    const hiddenFor = Date.now() - hiddenAt
+    hiddenAt = undefined
+    if (hiddenFor < 5_000) return
+    restart()
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", handleVisibilityChange)
   }
 
   void connect()
@@ -160,6 +188,9 @@ export function ServerEventsProvider(props: ParentProps) {
     pending.dispose()
     controller?.abort()
     if (reconnect) clearTimeout(reconnect)
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
   })
 
   return (

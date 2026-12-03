@@ -76,7 +76,17 @@ function hasOutput(state: ToolState): boolean {
 // Get output from state
 function getOutput(state: ToolState): string | undefined {
   if (state.status === "completed") return state.output;
+  if (state.status === "running") {
+    const output = state.metadata?.output;
+    if (typeof output === "string" && output.length > 0) return output;
+  }
   return undefined;
+}
+
+function tailOutput(output: string, maxLines: number): string {
+  const lines = output.trimEnd().split("\n");
+  if (lines.length <= maxLines) return lines.join("\n");
+  return lines.slice(-maxLines).join("\n");
 }
 
 // Get error from state
@@ -590,8 +600,14 @@ export function ToolPartDisplay(props: { part: ToolPart }) {
   const hasDiff = () =>
     ((isFileChange() || isApplyPatch()) && diff() !== undefined) ||
     hasApplyPatchFiles();
-  // Can expand if has output OR has diff
-  const canExpand = () => hasOutput(state()) || hasDiff();
+  // Can expand if running, or has output/diff
+  const canExpand = () => status() === "running" || hasOutput(state()) || hasDiff();
+  const output = () => getOutput(state());
+  const previewOutput = () =>
+    status() === "running" ||
+    (props.part.tool === "bash" && status() === "completed")
+      ? output()
+      : undefined;
   const title = () => getTitle(state()) || props.part.tool;
   const summary = () => getInvocationSummary(props.part.tool, state());
   const filePath = () =>
@@ -693,6 +709,26 @@ export function ToolPartDisplay(props: { part: ToolPart }) {
         </Show>
       </button>
 
+      {/* Output preview while running, and for completed bash commands */}
+      <Show when={!expanded() && previewOutput()}>
+        {(text) => (
+          <div
+            class="px-3 py-2 overflow-hidden"
+            style={{
+              "border-top": "1px solid var(--border-base)",
+              background: "var(--background-stronger)",
+            }}
+          >
+            <pre
+              class="whitespace-pre-wrap break-words text-xs font-mono"
+              style={{ color: "var(--text-weak)" }}
+            >
+              {tailOutput(text(), 5)}
+            </pre>
+          </div>
+        )}
+      </Show>
+
       {/* Diff display for edit tools - controlled by expanded state */}
       <Show when={expanded() && isFileChange() && diff()}>
         <div
@@ -776,8 +812,8 @@ export function ToolPartDisplay(props: { part: ToolPart }) {
           </Show>
 
           {/* Output */}
-          <Show when={getOutput(state())}>
-            {(output) => (
+          <Show when={output()}>
+            {(text) => (
               <div>
                 <div class="text-xs mb-1" style={{ color: "var(--text-weak)" }}>
                   Output:
@@ -786,7 +822,7 @@ export function ToolPartDisplay(props: { part: ToolPart }) {
                   class="whitespace-pre-wrap text-xs max-h-64 overflow-y-auto"
                   style={{ color: "var(--text-base)" }}
                 >
-                  {output()}
+                  {text()}
                 </pre>
               </div>
             )}

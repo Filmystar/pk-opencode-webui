@@ -74,6 +74,13 @@ export function BrowserNotificationEvents() {
       alert(`question:${request.id}`, () => notifications.notify("agent", "Question", `${title(request.sessionID)} has a question`, directory, request.sessionID, `opencode:question:${directory}:${request.id}`, rootSessionID(request.sessionID)))
       return
     }
+    if (event.type === "message.part.updated") {
+      const part = event.properties.part
+      if (part?.type !== "reasoning" || !part.text.trim()) return
+      if (sync.session.get(part.sessionID)?.parentID) return
+      alert(`thinking:${part.id}`, () => notifications.notify("agent", "Thinking", `${title(part.sessionID)} is thinking`, directory, part.sessionID, `opencode:thinking:${directory}:${part.id}`, rootSessionID(part.sessionID)))
+      return
+    }
     if (event.type !== "permission.asked") return
     const request = event.properties
     const key = `permission:${request.id}`

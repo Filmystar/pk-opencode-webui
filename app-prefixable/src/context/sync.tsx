@@ -1350,6 +1350,22 @@ export function SyncProvider(props: ParentProps) {
 
   const unsubscribeRecovery = serverEvents.recover(requestRecovery)
 
+  let hiddenAt: number | undefined
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === "hidden") {
+      hiddenAt = Date.now()
+      return
+    }
+    if (hiddenAt === undefined) return
+    const hiddenFor = Date.now() - hiddenAt
+    hiddenAt = undefined
+    if (hiddenFor < 2000) return
+    requestRecovery("connected")
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+  }
+
   // REST state must not wait for the SSE response or handshake.
   bootstrap()
 
@@ -1358,6 +1374,9 @@ export function SyncProvider(props: ParentProps) {
     events.dispose()
     unsubscribe()
     unsubscribeRecovery()
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
     if (bootstrapRetryTimer) clearTimeout(bootstrapRetryTimer)
     overflowRetryTimers.forEach(clearTimeout)
   })

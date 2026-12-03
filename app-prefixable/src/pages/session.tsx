@@ -36,7 +36,8 @@ import { ResizeHandle } from "../components/resize-handle";
 import { base64Encode, base64Decode } from "../utils/path";
 import type { Part, TextPart } from "../sdk/client";
 import type { DisplayMessage } from "../types/message";
-import { FileText, Image as ImageIcon, Paperclip, Plus, Send } from "lucide-solid";
+import { FileText, Image as ImageIcon, Paperclip, Plus, Send, AlertTriangle, X } from "lucide-solid";
+import { clearFreeUsageMark, freeUsageKey, isFreeUsageLimitError, markFreeUsageExhausted, readFreeUsageMarks, type FreeUsageMark } from "../utils/free-usage";
 import { ContextItems, type FileContext } from "../components/context-items";
 import { FilePickerDialog } from "../components/file-picker-dialog";
 import {
@@ -154,6 +155,48 @@ export function Session() {
   const currentVariant = createMemo(() =>
     providers.variant.current(sessionId(), sessionModel(), providers.selectedAgent),
   );
+
+  // Zen free-tier exhaustion is tracked per model and persisted across sessions
+  const [freeUsageMarks, setFreeUsageMarks] = createSignal<Record<string, FreeUsageMark>>(readFreeUsageMarks());
+  const [freeUsageDismissed, setFreeUsageDismissed] = createSignal<Set<string>>(new Set());
+
+  function modelNameFor(providerID: string, modelID: string): string {
+    const provider = providers.providers.find((p) => p.id === providerID);
+    return provider?.models[modelID]?.name || modelID;
+  }
+
+  function markExhausted(providerID: string, modelID: string, resetAt?: number) {
+    const key = freeUsageKey(providerID, modelID);
+    const existing = freeUsageMarks()[key];
+    const normalized = resetAt && resetAt > 0 ? (resetAt < 1e12 ? Math.round(resetAt * 1000) : Math.round(resetAt)) : undefined;
+    if (existing && existing.resetAt === normalized) return;
+    setFreeUsageMarks({ ...markFreeUsageExhausted(providerID, modelID, normalized) });
+    if (!existing) {
+      showToast(`Free usage limit reached for ${modelNameFor(providerID, modelID)} — switch models to keep going`, 6000, "error");
+    }
+  }
+
+  function clearExhausted(providerID: string, modelID: string) {
+    const key = freeUsageKey(providerID, modelID);
+    if (!freeUsageMarks()[key]) return;
+    setFreeUsageMarks({ ...clearFreeUsageMark(key) });
+  }
+
+  const exhaustedBanner = createMemo(() => {
+    const model = sessionModel();
+    if (!model) return undefined;
+    const key = freeUsageKey(model.providerID, model.modelID);
+    const mark = freeUsageMarks()[key];
+    if (!mark) return undefined;
+    if (freeUsageDismissed().has(key)) return undefined;
+    return { key, name: modelNameFor(model.providerID, model.modelID), resetAt: mark.resetAt };
+  });
+
+  function dismissExhaustionBanner() {
+    const banner = exhaustedBanner();
+    if (!banner) return;
+    setFreeUsageDismissed(new Set([...freeUsageDismissed(), banner.key]));
+  }
 
   // Unified toast system — only one toast visible at a time
   const [toastMessage, setToastMessage] = createSignal<string | null>(null);
@@ -680,6 +723,55 @@ export function Session() {
     const opt = optimisticMessage();
     if (opt && !syncMsgs.some((message) => message.id === opt.id)) return [...syncMsgs, opt];
     return syncMsgs;
+  });
+
+  // Flag free-tier exhaustion from session status, message errors and retry parts
+  createEffect(() => {
+    const id = sessionId();
+    if (!id) return;
+    const status = events.status[id];
+    if (status?.type !== "retry") return;
+    if (!isFreeUsageLimitError(status.message)) return;
+    const model = sessionModel();
+    if (!model) return;
+    markExhausted(model.providerID, model.modelID, status.next);
+  });
+
+  const modelPickerItems = createMemo(() =>
+    providers.providers
+      .filter((p) => providers.connected.includes(p.id))
+      .flatMap((p) =>
+        Object.values(p.models).map((m) => {
+          const exhausted = freeUsageMarks()[freeUsageKey(p.id, m.id)];
+          return {
+            id: `${p.id}:${m.id}`,
+            title: m.name || m.id,
+            description: `${p.id}/${m.id}${exhausted ? " · free limit reached" : ""}`,
+            group: p.name || p.id,
+            groupKey: p.id,
+          };
+        }),
+      ),
+  );
+
+  createEffect(() => {
+    const msgs = messages();
+    for (const message of msgs) {
+      if (message.role !== "assistant") continue;
+      const providerID = message.providerID;
+      const modelID = message.modelID;
+      if (!providerID || !modelID) continue;
+      if (message.error && isFreeUsageLimitError(message.error)) {
+        markExhausted(providerID, modelID);
+      } else if (message.parts.some((part) => part.type === "retry" && isFreeUsageLimitError(part.error))) {
+        markExhausted(providerID, modelID);
+      }
+      const completedAt = message.time && "completed" in message.time ? message.time.completed : undefined;
+      if (completedAt && !message.error) {
+        const mark = freeUsageMarks()[freeUsageKey(providerID, modelID)];
+        if (mark && mark.markedAt < completedAt) clearExhausted(providerID, modelID);
+      }
+    }
   });
   let inputRef: HTMLTextAreaElement | undefined;
   let slashPopoverRef: HTMLDivElement | undefined;
@@ -1808,6 +1900,49 @@ export function Session() {
           onOpenInstructions={() => navigate(`/${dirSlug()}/settings#instructions`)}
         />
 
+        {/* Free usage limit banner */}
+        <Show when={exhaustedBanner()}>
+          {(banner) => (
+            <div
+              class="flex items-center gap-x-2 gap-y-1 px-3 sm:px-4 py-2 text-xs shrink-0 flex-wrap"
+              role="alert"
+              style={{
+                background: "var(--surface-inset)",
+                color: "var(--icon-warning-base)",
+                "border-bottom": "1px solid var(--border-base)",
+              }}
+            >
+              <AlertTriangle class="w-4 h-4 shrink-0" />
+              <div class="flex-1 min-w-[10rem] leading-snug">
+                <span class="font-semibold">Free usage limit reached</span>
+                <span> for {banner().name}</span>
+                <Show when={banner().resetAt}>
+                  {(resetAt) => (
+                    <span style={{ color: "var(--text-weak)" }}>
+                      {" "}· resets {new Date(resetAt()).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  )}
+                </Show>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 mobile:min-h-9 px-2 font-medium underline underline-offset-2"
+                onClick={() => setShowModelPicker(true)}
+              >
+                Switch model
+              </button>
+              <button
+                type="button"
+                class="shrink-0 mobile:min-h-9 mobile:min-w-9 inline-flex items-center justify-center"
+                aria-label="Dismiss"
+                onClick={dismissExhaustionBanner}
+              >
+                <X class="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </Show>
+
         {/* Messages - using rich message timeline with lazy rendering */}
         <div class="flex-1 flex flex-col overflow-hidden">
           <MessageTimeline
@@ -2318,17 +2453,7 @@ export function Session() {
             placeholder="Filter models..."
             emptyMessage="No models found. Connect a provider in settings."
             collapsibleGroups
-            items={providers.providers
-              .filter((p) => providers.connected.includes(p.id))
-              .flatMap((p) =>
-                Object.values(p.models).map((m) => ({
-                  id: `${p.id}:${m.id}`,
-                  title: m.name || m.id,
-                  description: `${p.id}/${m.id}`,
-                  group: p.name || p.id,
-                  groupKey: p.id,
-                })),
-              )}
+            items={modelPickerItems()}
             onSelect={(item) => {
               const parts = item.id.split(":");
               const providerID = parts[0];

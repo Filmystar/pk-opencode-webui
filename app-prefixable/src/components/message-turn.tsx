@@ -1,12 +1,13 @@
 import { type Accessor, createSignal, createEffect, Show, For, createMemo, onCleanup } from "solid-js"
 import { ChevronDown, ChevronRight, User, Bot, FileText, Copy, Check, Clock, ExternalLink } from "lucide-solid"
 import { Markdown } from "./markdown"
+import { ReasoningBlock } from "./reasoning-block"
 import { MessageParts } from "./tool-part"
 import { ImagePreview } from "./image-preview"
 import { errorText } from "../types/message"
 import type { DisplayMessage, Turn } from "../types/message"
 import type { Part, Session } from "../sdk/client"
-import { extractTextContent } from "../utils/message"
+import { extractReasoningContent, extractTextContent } from "../utils/message"
 import { formatRelativeTime, formatAbsoluteTime, formatDuration } from "../utils/time"
 import { useNavigate, useParams } from "@solidjs/router"
 import { useSync } from "../context/sync"
@@ -912,6 +913,10 @@ export function MessageTurn(props: {
           <For each={props.turn.assistantMessages}>
             {(message) => {
               const text = createMemo(() => extractTextContent(message.parts).trim())
+              const reasoning = createMemo(() => extractReasoningContent(message.parts).trim())
+              const reasoningStreaming = createMemo(() =>
+                message.parts.some((part) => part.type === "reasoning" && !part.time.end),
+              )
               const tools = createMemo(() => hasTools(message))
               const meta = () => message.parts.filter((part) => isAgentPart(part) || isSnapshotPart(part) || isRetryPart(part) || isPatchPart(part) || isCompactionPart(part))
               const subtasks = () => message.parts.filter(isSubtaskPart)
@@ -955,6 +960,10 @@ export function MessageTurn(props: {
                           <strong>Error:</strong> {errorText(err())}
                         </div>
                       )}
+                    </Show>
+                    {/* Reasoning content */}
+                    <Show when={reasoning()}>
+                      {(content) => <ReasoningBlock text={content()} streaming={reasoningStreaming()} />}
                     </Show>
                     {/* Text content */}
                     <Show when={text()}>

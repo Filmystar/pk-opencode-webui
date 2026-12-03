@@ -74,6 +74,7 @@ function hasVisibleContent(message: DisplayMessage): boolean {
   if (message.error) return true
   if (message.role === "user") return true
   if (message.parts.some((p) => p.type === "tool")) return true
+  if (message.parts.some((p) => p.type === "reasoning" && p.text.trim())) return true
   return extractTextContent(message.parts).trim().length > 0
 }
 
@@ -111,7 +112,10 @@ function messageGrowth(message: DisplayMessage) {
     if (part.type === "text" || part.type === "reasoning") return size + part.text.length
     if (part.type !== "tool") return size + 1
     if (part.state.status === "pending") return size + part.state.raw.length
-    if (part.state.status === "running") return size + (part.state.title?.length ?? 0)
+    if (part.state.status === "running") {
+      const output = part.state.metadata?.output
+      return size + (part.state.title?.length ?? 0) + (typeof output === "string" ? output.length : 0)
+    }
     if (part.state.status === "completed") return size + part.state.title.length + part.state.output.length
     return size + part.state.error.length
   }, message.parts.length)
